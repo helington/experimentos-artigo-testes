@@ -1,10 +1,13 @@
-# Geração de casos de teste com a codebase crua (C1)
+# Do Requisito ao Teste
 
-A fase principal do estudo cruza cinco cenários (C01 a C05), três representações dos requisitos, um repositório vazio e dois modelos, Sol e Terra, com cinco repetições por combinação. São **150 gerações** em ordem pseudorrandômica determinada pelo `schedule_seed`.
+Quais comportamentos os testes gerados por IA conseguem verificar quando os
+requisitos vêm de uma entrevista? O que muda quando esses requisitos são
+organizados ou acompanhados de critérios de aceite? É isso que o estudo compara.
 
-C1 é um repositório Git vazio, inicializado sem commits e contendo apenas os metadados `.git`. O prompt v1.2.0 orienta a geração a partir do documento de requisitos e pede que as lacunas de automação sejam registradas. Este runner cobre planejamento, geração e coleta.
-
-Os arquivos em `inputs/` vêm de *Testes - Entrevistas e Requisitos-2.pdf*. T1 contém a elicitação bruta, T2 os requisitos estruturados e T3 os requisitos com critérios de aceite. A seção de referência funcional fica fora dos três inputs. Cada geração recebe o documento inteiro do seu tratamento e pede testes somente para o cenário selecionado, identificado pelo mesmo código e título em todos os tratamentos.
+Neste repositório ficam os scripts que rodam a coleta com Sol e Terra, guardam
+as respostas e preparam as fichas para avaliação. A coleta reúne 150 rodadas
+nos mesmos cinco cenários. Em cada rodada, o modelo recebe uma das três versões
+dos requisitos e trabalha a partir de um repositório Git vazio, chamado C1.
 
 ## Preparar a coleta após clonar
 
