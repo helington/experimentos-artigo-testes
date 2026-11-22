@@ -1,32 +1,63 @@
 # Geração de casos de teste com a codebase crua (C1)
 
-A fase principal do estudo cruza cinco cenários (C01 a C05), três representações dos requisitos, um repositório vazio e dois modelos, Sol e Terra,, com cinco repetições por combinação. São **150 gerações** em ordem pseudorrandômica determinada pelo `schedule_seed`.
+A fase principal do estudo cruza cinco cenários (C01 a C05), três representações dos requisitos, um repositório vazio e dois modelos, Sol e Terra, com cinco repetições por combinação. São **150 gerações** em ordem pseudorrandômica determinada pelo `schedule_seed`.
 
-Na definição da professora, C1 é um repositório Git vazio, inicializado sem commits e contendo apenas os metadados `.git`. O prompt v1.2.0 orienta a geração a partir do documento de requisitos e pede que as lacunas de automação sejam registradas. Este runner cobre planejamento, geração e coleta.
+C1 é um repositório Git vazio, inicializado sem commits e contendo apenas os metadados `.git`. O prompt v1.2.0 orienta a geração a partir do documento de requisitos e pede que as lacunas de automação sejam registradas. Este runner cobre planejamento, geração e coleta.
 
 Os arquivos em `inputs/` vêm de *Testes - Entrevistas e Requisitos-2.pdf*. T1 contém a elicitação bruta, T2 os requisitos estruturados e T3 os requisitos com critérios de aceite. A seção de referência funcional fica fora dos três inputs. Cada geração recebe o documento inteiro do seu tratamento e pede testes somente para o cenário selecionado, identificado pelo mesmo código e título em todos os tratamentos.
 
-## Preparação da coleta
+## Preparar a coleta após clonar
 
-1. Em `configs/experiment.json`, confira os IDs `gpt-6.1-sol` e `gpt-6.1-terra` em `models` antes da coleta. O caminho `codebase_paths.C1` já aponta para `workspaces/C1`, relativo à raiz da pipeline.
-2. Se o workspace vazio ainda não existir em outra cópia da pipeline, inicialize-o com `git init --quiet workspaces/C1`. Use somente esse diretório como workspace do agente.
-3. Confirme autenticação e versão do Codex CLI. Registre o estado vazio do repositório, os modelos efetivos, as flags e as permissões. O runner usa um perfil Codex que permite leitura de C1 e dos arquivos mínimos do sistema, desativa rede para comandos do agente e mantém a conexão do CLI com o serviço de inferência. Antes da coleta, valide o perfil na máquina que vai executar o piloto.
-4. Revise `docs/CHECKLIST_PILOTO.md` e o preflight. O piloto está configurado para C01, com uma geração por combinação de tratamento e modelo. O cenário pode ser ajustado em `pilot_scenario` antes da coleta.
-
-## Comandos
+1. Na raiz do clone, confira se há Python 3.10 ou superior, Git e Codex CLI no
+   `PATH`. O piloto foi validado no macOS com o Codex CLI `0.171.0`.
+2. Receba pelo canal autorizado do grupo os arquivos originais `T1.md`,
+   `T2.md` e `T3.md` e salve-os em `inputs/`. Receba também a pasta
+   `outputs/main/runs/` com as rodadas já concluídas e restaure-a no mesmo
+   caminho. O CSV de resumo sozinho não permite retomar a coleta.
+3. Autentique o Codex CLI com a conta que vai executar a coleta. As chamadas
+   usam a franquia dessa conta ou do workspace associado. Confirme que ela tem
+   acesso a `gpt-6.1-sol` e `gpt-6.1-terra`, mantenha os IDs da configuração
+   e valide o perfil de isolamento na máquina da coleta.
 
 ```bash
-python3 scripts/experiment.py plan --phase main
-python3 scripts/experiment.py run --phase pilot --mock
-# Após o preflight
-python3 scripts/experiment.py run --phase pilot
-# Após revisar os resultados e fechar o protocolo
-python3 scripts/experiment.py run --phase main
+mkdir -p inputs
+git init --quiet workspaces/C1
+git -C workspaces/C1 status --short --branch
+codex --version
+codex login status
+# Se ainda não estiver autenticado
+codex login
 ```
 
-O runner grava o plano em `outputs/<fase>/plan.csv` e exporta os metadados em `outputs/<fase>/geracoes.csv`. Cada execução tem um diretório em `outputs/<fase>/runs/` com prompt, tratamento, saída original e metadados. Mock, piloto e coleta principal ficam em `outputs/mock-v1.2.0`, `outputs/pilot-v1.2.0` e `outputs/main`. O piloto anterior (v1.1.0) fica em `outputs/pilot`. Use apenas a coleta principal na análise.
+O C1 deve conter apenas `.git` e estar sem commits. Confira em
+`docs/CHECKLIST_PILOTO.md` os hashes dos arquivos recebidos e do protocolo
+congelado. O piloto v1.2.0 já foi aprovado para geração. O perfil do runner
+permite ler C1 e os arquivos mínimos do sistema e do CLI, com rede bloqueada
+para os comandos do agente. O CLI precisa de conexão com o serviço de inferência.
 
-Cada execução usa uma sessão nova. O runner mantém as falhas nos dados e pula execuções que já têm metadados. A validação da saída verifica a estrutura básica. Correção dos casos, cobertura, mutação e execução dos testes ficam para a avaliação.
+## Continuar a coleta principal em lotes
+
+As primeiras 10 posições do plano já foram registradas. Com as pastas dessas
+rodadas restauradas, confira o resumo e execute até a posição 20:
+
+```bash
+python3 scripts/experiment.py export --phase main
+python3 scripts/experiment.py run --phase main --limit 20
+```
+
+Antes de executar o segundo comando, confira que `outputs/main/geracoes.csv`
+lista as 10 rodadas recebidas. Com elas presentes, `--limit 20` gera as posições
+11 a 20. O limite é acumulado. Use `--limit 30`, `--limit 40` e assim por diante,
+conferindo o saldo do Codex e o CSV entre lotes. Se interromper um lote, repita
+o mesmo limite. O runner pula rodadas com metadados, inclusive falhas. Se uma
+rodada falhar por limite de uso, preserve os logs e combine com o grupo como
+registrar a falha antes de continuar.
+
+Cada geração fica em `outputs/main/runs/<run_id>/`, com prompt, tratamento,
+resposta original, logs e metadados. Guarde os diretórios completos para
+retomar a coleta em outra máquina e para a avaliação. Use apenas a coleta
+principal na análise. Os pilotos estão em `outputs/pilot` e
+`outputs/pilot-v1.2.0`.
 
 ## Avaliação cega e apuração
 
