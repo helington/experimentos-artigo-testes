@@ -1,0 +1,266 @@
+{
+  "scenario_id": "C04",
+  "test_cases": [
+    {
+      "test_id": "C04-TC01",
+      "objective": "Verificar que o criador consegue atribuir uma tarefa sem responsável a um usuário de destino existente.",
+      "preconditions": "Usuário A (criador) cadastrado e autenticado com token válido (C01/C02). Usuário B cadastrado. Tarefa T criada por A, ainda sem responsável (C03).",
+      "inputs": "Token de A; identificador de T; identificador do usuário B como destino.",
+      "steps": [
+        "Autenticar como A e obter token.",
+        "Criar a tarefa T com título válido.",
+        "Solicitar a atribuição de T ao usuário B usando o token de A.",
+        "Consultar o vínculo de responsável de T (por exemplo, consultando as tarefas atribuídas como B)."
+      ],
+      "expected_result": "A API aceita a atribuição e salva o vínculo de T com o usuário B. Código HTTP de sucesso e formato da resposta não são especificados no documento.",
+      "requirement_reference": "C04 RF13 B25; Decisões de aceite C04: 'O criador pode editar, excluir e atribuir.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, método HTTP, formato do payload de atribuição, nome do campo de responsável, formato do identificador de usuário/tarefa nem código HTTP de sucesso. Também não define como obter o identificador do usuário B nem como consultar o vínculo."
+    },
+    {
+      "test_id": "C04-TC02",
+      "objective": "Verificar que o criador consegue trocar o responsável de uma tarefa já atribuída, substituindo o vínculo anterior.",
+      "preconditions": "Usuários A (criador), B e C cadastrados. A autenticado. Tarefa T criada por A e já atribuída a B.",
+      "inputs": "Token de A; identificador de T; identificador do usuário C como novo destino.",
+      "steps": [
+        "Como A, criar T e atribuí-la a B.",
+        "Como A, solicitar a atribuição de T ao usuário C.",
+        "Verificar o responsável atual de T.",
+        "Como B, consultar suas tarefas atribuídas."
+      ],
+      "expected_result": "A API substitui o vínculo anterior (B) pelo novo (C): T passa a ter C como responsável e não aparece mais entre as tarefas atribuídas a B. Código HTTP de sucesso não é especificado.",
+      "requirement_reference": "C04 RF13 B26 ('a API substitui o vínculo anterior pelo novo'); RF16 B31.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint de atribuição, de consulta de tarefas atribuídas, payloads e códigos de sucesso não especificados."
+    },
+    {
+      "test_id": "C04-TC03",
+      "objective": "Verificar que a atribuição a um identificador de usuário existente é aceita (validação de destinatário aprovada), inclusive em tarefa já existente com ou sem responsável.",
+      "preconditions": "Usuário A (criador) autenticado; usuário B cadastrado com identificador conhecido; tarefa T existente criada por A.",
+      "inputs": "Token de A; identificador de T; identificador existente de B.",
+      "steps": [
+        "Obter o identificador do usuário B.",
+        "Como A, solicitar a atribuição de T para o identificador de B.",
+        "Verificar a resposta."
+      ],
+      "expected_result": "A API aceita a atribuição. Código HTTP de sucesso e corpo da resposta não são especificados.",
+      "requirement_reference": "C04 RF14 B27.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há contrato de API (endpoint, payload, formato de identificador de usuário, mecanismo para descobrir o ID de um usuário cadastrado)."
+    },
+    {
+      "test_id": "C04-TC04",
+      "objective": "Verificar que a atribuição a um identificador válido de usuário inexistente é rejeitada com HTTP 404 em tarefa sem responsável, sem criar vínculo.",
+      "preconditions": "Usuário A (criador) autenticado; tarefa T criada por A sem responsável; identificador em formato válido que não corresponde a nenhum usuário.",
+      "inputs": "Token de A; identificador de T; identificador válido de usuário inexistente.",
+      "steps": [
+        "Como A, criar T sem responsável.",
+        "Solicitar a atribuição de T ao identificador inexistente.",
+        "Verificar o status HTTP.",
+        "Verificar que T continua sem responsável."
+      ],
+      "expected_result": "A API retorna HTTP 404 e T permanece sem responsável (nenhum vínculo é criado). Corpo/código de erro da resposta não especificado.",
+      "requirement_reference": "C04 RF14 B28; Decisões de aceite C04: 'HTTP 404 quando o destinatário da atribuição não existe'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Status esperado (404) é conhecido, mas faltam endpoint, payload, formato de identificador 'válido' de usuário e forma de verificar a ausência de vínculo."
+    },
+    {
+      "test_id": "C04-TC05",
+      "objective": "Verificar que a atribuição a usuário inexistente em tarefa já atribuída retorna HTTP 404 e preserva o vínculo anterior.",
+      "preconditions": "Usuários A (criador) e B cadastrados; A autenticado; tarefa T criada por A e atribuída a B; identificador válido de usuário inexistente.",
+      "inputs": "Token de A; identificador de T; identificador válido de usuário inexistente.",
+      "steps": [
+        "Como A, criar T e atribuí-la a B.",
+        "Como A, solicitar a atribuição de T ao identificador inexistente.",
+        "Verificar o status HTTP.",
+        "Como B, consultar suas tarefas atribuídas e verificar que T continua presente."
+      ],
+      "expected_result": "A API retorna HTTP 404 e o vínculo anterior (T atribuída a B) é preservado.",
+      "requirement_reference": "C04 RF14 B28 ('preserva o vínculo anterior, se houver').",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoints de atribuição e de consulta, payloads e formato de identificador de usuário."
+    },
+    {
+      "test_id": "C04-TC06",
+      "objective": "Verificar que o criador autenticado pode editar a própria tarefa e a mudança é aplicada.",
+      "preconditions": "Usuário A autenticado; tarefa T criada por A.",
+      "inputs": "Token de A; identificador de T; edição válida (ex.: novo título 'Titulo editado').",
+      "steps": [
+        "Como A, criar T.",
+        "Como A, enviar uma edição válida de T alterando o título.",
+        "Consultar T e verificar o título alterado."
+      ],
+      "expected_result": "A API autoriza a edição e aplica a mudança. Código HTTP de sucesso não especificado.",
+      "requirement_reference": "C04 RF15 B29; Decisões de aceite C04.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint/método de edição, nomes dos campos da tarefa, formato de resposta e código de sucesso não especificados."
+    },
+    {
+      "test_id": "C04-TC07",
+      "objective": "Verificar que um usuário autenticado sem relação com a tarefa (não criador, não responsável) recebe HTTP 403 ao tentar editá-la e a tarefa é preservada.",
+      "preconditions": "Usuários A (criador) e C cadastrados; C autenticado; tarefa T criada por A, sem atribuição a C.",
+      "inputs": "Token de C; identificador de T; edição válida (ex.: novo título).",
+      "steps": [
+        "Como A, criar T e registrar seus dados.",
+        "Como C, enviar uma edição válida de T.",
+        "Verificar o status HTTP.",
+        "Como A, consultar T e verificar que os dados não foram alterados."
+      ],
+      "expected_result": "A API retorna HTTP 403 e T permanece inalterada.",
+      "requirement_reference": "C04 RF15 B30; Decisões de aceite C04: 'HTTP 403 quando um usuário autenticado tenta executar uma operação para a qual não tem permissão'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Status 403 é conhecido, mas faltam endpoint/método de edição, payload e forma de consultar a tarefa para verificar preservação."
+    },
+    {
+      "test_id": "C04-TC08",
+      "objective": "Verificar que o responsável atribuído (não criador) recebe HTTP 403 ao tentar editar a tarefa e ela é preservada.",
+      "preconditions": "Usuários A (criador) e B cadastrados; tarefa T criada por A e atribuída a B; B autenticado.",
+      "inputs": "Token de B; identificador de T; edição válida (ex.: novo título).",
+      "steps": [
+        "Como A, criar T e atribuí-la a B.",
+        "Como B, enviar uma edição válida de T.",
+        "Verificar o status HTTP.",
+        "Verificar que T permanece inalterada e ainda atribuída a B."
+      ],
+      "expected_result": "A API retorna HTTP 403 e preserva a tarefa.",
+      "requirement_reference": "C04 RF15 B30 ('inclusive se for o responsável atribuído').",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam contratos de edição, atribuição e consulta."
+    },
+    {
+      "test_id": "C04-TC09",
+      "objective": "Verificar que a listagem de tarefas atribuídas retorna apenas as tarefas ativas atribuídas ao usuário autenticado, excluindo as atribuídas a outras pessoas.",
+      "preconditions": "Usuários A (criador), B e C cadastrados. A cria T1 e T2 atribuídas a B e T3 atribuída a C. B autenticado.",
+      "inputs": "Token de B.",
+      "steps": [
+        "Como A, criar T1, T2 e T3.",
+        "Atribuir T1 e T2 a B e T3 a C.",
+        "Como B, consultar suas tarefas atribuídas.",
+        "Verificar o conteúdo da lista."
+      ],
+      "expected_result": "A API retorna apenas T1 e T2; T3 não aparece.",
+      "requirement_reference": "C04 RF16 B31; Decisões de aceite C04: 'O responsável atribuído pode consultar as suas tarefas.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint de listagem de tarefas atribuídas, formato da lista e identificadores das tarefas não especificados."
+    },
+    {
+      "test_id": "C04-TC10",
+      "objective": "Verificar que tarefas atribuídas ao usuário mas excluídas logicamente não aparecem na listagem de tarefas atribuídas.",
+      "preconditions": "Usuários A (criador) e B cadastrados. A cria T1 e T2, ambas atribuídas a B. A exclui T2 (exclusão lógica, C03 RF12). B autenticado.",
+      "inputs": "Token de B.",
+      "steps": [
+        "Como A, criar T1 e T2 e atribuí-las a B.",
+        "Como A, excluir T2.",
+        "Como B, consultar suas tarefas atribuídas."
+      ],
+      "expected_result": "A API retorna apenas T1 (tarefa ativa); T2 não aparece.",
+      "requirement_reference": "C04 RF16 B31 ('apenas as tarefas ativas atribuídas a ele'); C03 Decisões de aceite (exclusão lógica; consultas padrão omitem excluídas).",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoints de atribuição, exclusão e listagem de atribuídas, e formato de resposta."
+    },
+    {
+      "test_id": "C04-TC11",
+      "objective": "Verificar que um usuário autenticado sem nenhuma tarefa atribuída recebe lista vazia.",
+      "preconditions": "Usuário D cadastrado e autenticado, sem tarefas atribuídas. Opcionalmente existem tarefas atribuídas a outros usuários.",
+      "inputs": "Token de D.",
+      "steps": [
+        "Garantir que D não possui tarefas atribuídas.",
+        "Como D, consultar suas tarefas atribuídas."
+      ],
+      "expected_result": "A API retorna uma lista vazia. Código HTTP de sucesso e estrutura exata da lista não são especificados.",
+      "requirement_reference": "C04 RF16 B32.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint de listagem e formato da resposta (array direto ou envelope) não especificados."
+    },
+    {
+      "test_id": "C04-TC12",
+      "objective": "Verificar que um usuário cujas únicas tarefas atribuídas foram excluídas logicamente recebe lista vazia.",
+      "preconditions": "Usuários A (criador) e B cadastrados. A cria T1 atribuída a B e depois exclui T1. B autenticado.",
+      "inputs": "Token de B.",
+      "steps": [
+        "Como A, criar T1 e atribuí-la a B.",
+        "Como A, excluir T1.",
+        "Como B, consultar suas tarefas atribuídas."
+      ],
+      "expected_result": "A API retorna uma lista vazia, pois B não possui tarefas ativas atribuídas.",
+      "requirement_reference": "C04 RF16 B32 ('sem tarefas ativas atribuídas a ele').",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoints de atribuição, exclusão e listagem, além do formato da resposta."
+    },
+    {
+      "test_id": "C04-TC13",
+      "objective": "Verificar que, após a troca de responsável, a tarefa aparece na listagem do novo responsável e deixa de aparecer na do anterior.",
+      "preconditions": "Usuários A (criador), B e C cadastrados. Tarefa T criada por A e atribuída a B.",
+      "inputs": "Tokens de A, B e C; identificador de T; identificador de C.",
+      "steps": [
+        "Como A, atribuir T a B.",
+        "Como A, trocar o responsável de T para C.",
+        "Como B, consultar tarefas atribuídas.",
+        "Como C, consultar tarefas atribuídas."
+      ],
+      "expected_result": "T não aparece na lista de B e aparece na lista de C.",
+      "requirement_reference": "C04 RF13 B26; RF16 B31.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam contratos de atribuição e listagem."
+    },
+    {
+      "test_id": "C04-TC14",
+      "objective": "Verificar o comportamento quando um usuário autenticado que não é o criador tenta atribuir a tarefa.",
+      "preconditions": "Usuários A (criador), B e C cadastrados; tarefa T criada por A; C autenticado.",
+      "inputs": "Token de C; identificador de T; identificador de B como destino.",
+      "steps": [
+        "Como A, criar T.",
+        "Como C, solicitar a atribuição de T a B.",
+        "Verificar status HTTP e se o vínculo foi criado."
+      ],
+      "expected_result": "NÃO DETERMINADO de forma explícita pelo documento. As decisões de aceite dizem que 'O criador pode editar, excluir e atribuir' e que a API retorna HTTP 403 para operação sem permissão, mas não há critério de aceite que afirme que apenas o criador pode atribuir. Se a atribuição for restrita ao criador, o esperado seria HTTP 403 sem alteração do vínculo.",
+      "requirement_reference": "Decisões de aceite C04; RF13 (B25/B26 citam somente o criador).",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Resultado esperado não determinado e contrato de atribuição ausente."
+    },
+    {
+      "test_id": "C04-TC15",
+      "objective": "Verificar o comportamento quando um usuário autenticado que não é o criador (incluindo o responsável atribuído) tenta excluir a tarefa.",
+      "preconditions": "Usuários A (criador) e B cadastrados; tarefa T criada por A e atribuída a B; B autenticado.",
+      "inputs": "Token de B; identificador de T.",
+      "steps": [
+        "Como A, criar T e atribuí-la a B.",
+        "Como B, solicitar a exclusão de T.",
+        "Verificar status HTTP e se T continua ativa."
+      ],
+      "expected_result": "NÃO DETERMINADO de forma explícita. As decisões de aceite indicam que o criador pode excluir e que operações sem permissão retornam HTTP 403, mas nenhum critério de aceite restringe a exclusão ao criador (RF15 restringe apenas a edição). Se a exclusão for restrita ao criador, o esperado seria HTTP 403 com a tarefa preservada.",
+      "requirement_reference": "Decisões de aceite C04; C03 RF12 B23.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Resultado esperado não determinado e contrato de exclusão ausente."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não define nenhum contrato de API: endpoints, métodos HTTP, URL base, formatos de payload/resposta, nomes de campos (ex.: responsável/assignee) nem formato de identificadores. Por isso nenhum caso foi automatizado em Vitest; criar endpoints seria inventar a interface.",
+    "Não se especifica como enviar o token (cabeçalho, esquema) nem como obter o identificador de um usuário cadastrado (resposta do cadastro, endpoint de consulta etc.), o que é necessário para indicar o destino da atribuição.",
+    "Os códigos HTTP de sucesso de atribuição, troca de responsável, edição e listagem de atribuídas não estão definidos (só os de erro: 403, 404).",
+    "Não se define o que é um 'identificador válido de usuário' (formato UUID, inteiro etc.) nem o comportamento para identificador malformado na atribuição (404, 422 ou outro).",
+    "Não está explícito se apenas o criador pode atribuir ou excluir: a decisão de aceite diz que o criador pode fazê-lo, mas apenas a edição tem restrição explícita (RF15). O resultado para um não criador que tenta atribuir/excluir fica indeterminado (TC14, TC15).",
+    "Não se define precedência de erros: ex. não criador atribuindo a usuário inexistente (403 ou 404), não criador editando tarefa inexistente (403 ou 404), atribuição a tarefa inexistente ou excluída logicamente.",
+    "Não se especifica se é possível remover o responsável (desatribuir), se o criador pode atribuir a tarefa a si mesmo, nem o efeito de reatribuir ao mesmo responsável atual.",
+    "Não se define se o responsável atribuído pode consultar uma tarefa específica (detalhe) além da listagem, nem se um usuário não relacionado pode consultá-la (e com qual código).",
+    "Não se define o formato/ordenação da lista de tarefas atribuídas, paginação, nem quais campos cada item contém.",
+    "Não está explícito se a alteração de status ou de prazo por parte do responsável atribuído conta como 'edição' (sujeita ao 403 de RF15) ou se é operação separada.",
+    "Não se define o comportamento quando o usuário responsável deixa de existir, nem se a listagem de atribuídas inclui tarefas criadas pelo próprio usuário e atribuídas a ele mesmo."
+  ]
+}

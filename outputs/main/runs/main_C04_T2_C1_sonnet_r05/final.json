@@ -1,0 +1,199 @@
+{
+  "scenario_id": "C04",
+  "test_cases": [
+    {
+      "test_id": "C04-TC01",
+      "objective": "Verificar que uma tarefa pode ser atribuída a um usuário existente.",
+      "preconditions": "Usuários A (criador) e B cadastrados (C01) e autenticáveis (C02). A está autenticado e criou a tarefa T (C03), ainda sem responsável.",
+      "inputs": "Tarefa T; usuário de destino B (existente).",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a atribuição de T ao usuário B.",
+        "Consultar o responsável de T, ou listar as tarefas atribuídas a B autenticado como B."
+      ],
+      "expected_result": "A atribuição é aceita e T passa a ter B como responsável (T aparece nas tarefas atribuídas a B). Código de status, formato da resposta e mensagem não estão especificados no documento.",
+      "requirement_reference": "RF13 - Atribuir responsável: 'O sistema deve permitir atribuir uma tarefa a um usuário existente'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, método, payload, resposta ou forma de consultar o responsável de uma tarefa. Também não define quem pode atribuir."
+    },
+    {
+      "test_id": "C04-TC02",
+      "objective": "Verificar que o responsável de uma tarefa já atribuída pode ser trocado.",
+      "preconditions": "Usuários A, B e C cadastrados. A criou a tarefa T e T está atribuída a B.",
+      "inputs": "Tarefa T; novo destinatário C (existente).",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a atribuição de T ao usuário C.",
+        "Verificar o responsável de T."
+      ],
+      "expected_result": "A troca é aceita e C passa a ser o responsável por T, no lugar de B. Formato da resposta não especificado.",
+      "requirement_reference": "RF13 - '...e trocar o responsável'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint e contrato de atribuição e de consulta do responsável."
+    },
+    {
+      "test_id": "C04-TC03",
+      "objective": "Verificar que a atribuição é rejeitada quando o usuário de destino não existe.",
+      "preconditions": "Usuário A autenticado e criador da tarefa T. Existe um identificador que não corresponde a nenhum usuário cadastrado.",
+      "inputs": "Tarefa T; identificador de usuário inexistente. O tipo de identificador (id, e-mail etc.) não está definido.",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a atribuição de T ao usuário inexistente.",
+        "Verificar a resposta.",
+        "Verificar que o responsável de T não mudou."
+      ],
+      "expected_result": "O sistema rejeita a atribuição. O tipo de rejeição (código de status, mensagem) não está especificado. Que o responsável anterior permaneça inalterado decorre de 'rejeitar', mas o documento não afirma isso explicitamente.",
+      "requirement_reference": "RF14 - Validar destinatário: 'O sistema deve rejeitar a atribuição se o usuário de destino não existir'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam contrato da operação de atribuição, forma de identificar o destinatário e forma de rejeição esperada."
+    },
+    {
+      "test_id": "C04-TC04",
+      "objective": "Verificar que a tentativa de trocar o responsável por um usuário inexistente não altera o responsável atual.",
+      "preconditions": "A criou a tarefa T, atribuída a B (existente).",
+      "inputs": "Tarefa T; identificador de usuário inexistente.",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a atribuição de T ao usuário inexistente.",
+        "Verificar que a atribuição é rejeitada.",
+        "Verificar o responsável de T."
+      ],
+      "expected_result": "A atribuição é rejeitada. A manutenção de B como responsável é a consequência esperada de uma rejeição, mas o documento não a declara explicitamente. Forma da rejeição não especificada.",
+      "requirement_reference": "RF14 combinado com RF13 (troca de responsável).",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam contrato de atribuição, de consulta do responsável e da rejeição. O estado final esperado é inferido, não explícito."
+    },
+    {
+      "test_id": "C04-TC05",
+      "objective": "Verificar que o criador da tarefa pode editá-la.",
+      "preconditions": "A criou a tarefa T e está autenticado.",
+      "inputs": "Tarefa T; alteração de dados editáveis (por exemplo, novo título). Os campos editáveis não são definidos para este cenário.",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a edição de T.",
+        "Consultar T."
+      ],
+      "expected_result": "A edição é permitida e T reflete a alteração.",
+      "requirement_reference": "RF15 - Autorizar edição: 'restringir a edição de tarefas ao criador' (com RF11).",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método e payload de edição, e o formato de consulta da tarefa."
+    },
+    {
+      "test_id": "C04-TC06",
+      "objective": "Verificar que um usuário autenticado que não é o criador não pode editar a tarefa.",
+      "preconditions": "A criou a tarefa T. Usuário B cadastrado e autenticado. B não é criador de T e não tem nenhuma relação especial com T.",
+      "inputs": "Tarefa T; alteração de dados editáveis.",
+      "steps": [
+        "Autenticar como B.",
+        "Solicitar a edição de T.",
+        "Verificar a resposta.",
+        "Consultar T como A para confirmar que não foi alterada."
+      ],
+      "expected_result": "A edição é recusada e T permanece inalterada. Forma da recusa (código de status, mensagem) não especificada.",
+      "requirement_reference": "RF15 - 'restringir a edição de tarefas ao criador'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam contrato de edição e forma de recusa por falta de permissão."
+    },
+    {
+      "test_id": "C04-TC07",
+      "objective": "Verificar que o usuário que recebeu a atribuição, sem ser o criador, não ganha permissão de edição.",
+      "preconditions": "A criou a tarefa T e a atribuiu a B. B está autenticado.",
+      "inputs": "Tarefa T; alteração de dados editáveis.",
+      "steps": [
+        "Autenticar como B (responsável, não criador).",
+        "Solicitar a edição de T.",
+        "Verificar a resposta e o estado de T."
+      ],
+      "expected_result": "A edição é recusada, pois somente o criador pode editar. T permanece inalterada. Forma da recusa não especificada.",
+      "requirement_reference": "RF15 combinado com RF13: a edição é restrita ao criador, e o documento não prevê exceção para o responsável.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam contrato de edição e de recusa. O documento também não diz explicitamente se o responsável tem alguma permissão adicional."
+    },
+    {
+      "test_id": "C04-TC08",
+      "objective": "Verificar que o criador mantém a permissão de edição depois de atribuir a tarefa a outro usuário.",
+      "preconditions": "A criou a tarefa T e a atribuiu a B.",
+      "inputs": "Tarefa T; alteração de dados editáveis.",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a edição de T.",
+        "Consultar T."
+      ],
+      "expected_result": "A edição é permitida, pois A continua sendo o criador.",
+      "requirement_reference": "RF15 combinado com RF13.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam contrato de edição e de consulta da tarefa."
+    },
+    {
+      "test_id": "C04-TC09",
+      "objective": "Verificar que a listagem de tarefas atribuídas inclui as tarefas atribuídas ao usuário autenticado.",
+      "preconditions": "A criou as tarefas T1 e T2 e atribuiu ambas a B. B está autenticado.",
+      "inputs": "Sessão de B.",
+      "steps": [
+        "Autenticar como B.",
+        "Solicitar a listagem de tarefas atribuídas ao usuário autenticado.",
+        "Verificar o conteúdo."
+      ],
+      "expected_result": "A listagem contém T1 e T2. Estrutura da resposta e ordenação não estão especificadas.",
+      "requirement_reference": "RF16 - Listar tarefas atribuídas: 'listar as tarefas atribuídas ao usuário autenticado'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método e formato de resposta da listagem."
+    },
+    {
+      "test_id": "C04-TC10",
+      "objective": "Verificar que a listagem não inclui tarefas atribuídas a outros usuários nem tarefas sem responsável.",
+      "preconditions": "A criou T1 (atribuída a B), T2 (atribuída a C) e T3 (sem responsável). B está autenticado.",
+      "inputs": "Sessão de B.",
+      "steps": [
+        "Autenticar como B.",
+        "Solicitar a listagem de tarefas atribuídas.",
+        "Verificar o conteúdo."
+      ],
+      "expected_result": "A listagem contém T1 e não contém T2 nem T3. Estrutura da resposta não especificada.",
+      "requirement_reference": "RF16 - listar as tarefas atribuídas 'ao usuário autenticado'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam contrato da listagem e do identificador de tarefas na resposta."
+    },
+    {
+      "test_id": "C04-TC11",
+      "objective": "Verificar que a troca de responsável é refletida nas listagens do antigo e do novo responsável.",
+      "preconditions": "A criou T e a atribuiu a B. Usuário C existente.",
+      "inputs": "Tarefa T; novo responsável C.",
+      "steps": [
+        "Autenticar como A e atribuir T a C.",
+        "Autenticar como B e listar as tarefas atribuídas.",
+        "Autenticar como C e listar as tarefas atribuídas."
+      ],
+      "expected_result": "T não aparece na listagem de B e aparece na listagem de C.",
+      "requirement_reference": "RF13 (trocar o responsável) combinado com RF16.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam contratos de atribuição e de listagem."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não define nenhum contrato técnico: endpoints, métodos HTTP, payloads, formatos de resposta, códigos de status, mensagens de erro, formato de identificadores de usuário e tarefa. Por isso nenhum caso foi considerado automatizável e nenhum arquivo Vitest foi gerado.",
+    "Não se sabe como cadastrar usuários, autenticar e criar tarefas por API (contratos de C01, C02 e C03). Esses passos são pré-condições de todos os casos.",
+    "Não está definido quem pode atribuir ou trocar o responsável: só o criador, o responsável atual ou qualquer usuário autenticado. RF15 restringe só a 'edição', e não diz se atribuir é uma edição.",
+    "Não está definido como identificar o usuário de destino (id, e-mail ou outro).",
+    "Não está definido o comportamento ao atribuir a tarefa ao próprio criador, ao mesmo responsável atual, ou a remover a atribuição.",
+    "Não está definida a forma de rejeição por RF14 (código, mensagem) nem se o estado anterior da tarefa é preservado.",
+    "Não está definida a forma de recusa por RF15 (por exemplo, distinção entre não autenticado, proibido e inexistente), nem quais operações RF15 cobre. A exclusão (RF12) e a mudança de status (RF19) por não criadores não são tratadas.",
+    "Não está definido se RF15 restringe a edição de todos os campos (título, descrição, prazo, status) ou só de alguns.",
+    "Não está definido se a rota de listagem exige autenticação. RF08 fala em 'rotas protegidas' sem listar quais são. Por isso não há caso de listagem sem autenticação.",
+    "Não está definido o formato da listagem de RF16: ordenação, paginação, campos retornados, resposta para usuário sem tarefas atribuídas.",
+    "Não está definido o que acontece com a atribuição quando o criador ou o responsável é removido do sistema. O documento também não prevê exclusão de usuário.",
+    "Não está definido se a listagem de RF16 inclui as tarefas que o próprio usuário criou e atribuiu a si mesmo."
+  ]
+}

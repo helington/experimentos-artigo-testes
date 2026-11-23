@@ -1,0 +1,195 @@
+{
+  "scenario_id": "C05",
+  "test_cases": [
+    {
+      "test_id": "C05-TC01",
+      "objective": "Verificar que é possível definir um prazo de vencimento futuro para uma tarefa existente.",
+      "preconditions": "Usuário cadastrado e autenticado (C01/C02); tarefa existente criada com título e descrição (C03).",
+      "inputs": "Tarefa existente; data/hora de vencimento posterior ao momento atual (valor concreto a definir na execução).",
+      "steps": [
+        "Autenticar o usuário.",
+        "Criar uma tarefa com título e descrição.",
+        "Definir para a tarefa um prazo de vencimento posterior ao momento atual.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "O sistema aceita o prazo e a tarefa passa a ter o prazo de vencimento informado. Forma exata da resposta (código, payload) não determinada no documento.",
+      "requirement_reference": "RF17 - Definir vencimento: \"O sistema deve permitir definir um prazo de vencimento para uma tarefa.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoints, métodos, formato do payload, nome/formato do campo de prazo, nem formato das respostas ou códigos de status."
+    },
+    {
+      "test_id": "C05-TC02",
+      "objective": "Verificar que o sistema recusa prazo de vencimento anterior ao momento atual.",
+      "preconditions": "Usuário autenticado; tarefa existente.",
+      "inputs": "Data/hora de vencimento claramente anterior ao momento atual (ex.: dia anterior).",
+      "steps": [
+        "Autenticar o usuário.",
+        "Criar uma tarefa.",
+        "Tentar definir um prazo anterior ao momento atual.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "O sistema recusa a definição do prazo e a tarefa não passa a ter esse prazo. Código de erro, mensagem e formato da recusa não determinados no documento.",
+      "requirement_reference": "RF18 - Validar vencimento: \"O sistema deve recusar prazos anteriores ao momento atual.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta contrato de interação (endpoint, payload, formato de data, resposta de recusa)."
+    },
+    {
+      "test_id": "C05-TC03",
+      "objective": "Verificar a recusa de prazo passado ao alterar um prazo já definido anteriormente (prazo futuro válido substituído por prazo passado).",
+      "preconditions": "Usuário autenticado; tarefa com prazo futuro válido já definido.",
+      "inputs": "Novo prazo anterior ao momento atual.",
+      "steps": [
+        "Definir prazo futuro válido para a tarefa.",
+        "Tentar substituir o prazo por um valor anterior ao momento atual.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "Alteração recusada (RF18) e o prazo original permanece. A manutenção do prazo anterior após recusa é inferência; o documento só determina a recusa.",
+      "requirement_reference": "RF17 e RF18",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta contrato de interação; o documento não especifica se a alteração de prazo existente usa a mesma operação nem o estado da tarefa após recusa."
+    },
+    {
+      "test_id": "C05-TC04",
+      "objective": "Explorar prazo igual ao momento atual (limite) — comportamento não especificado.",
+      "preconditions": "Usuário autenticado; tarefa existente.",
+      "inputs": "Prazo igual ao instante atual (precisão e relógio de referência indefinidos).",
+      "steps": [
+        "Definir prazo igual ao momento atual.",
+        "Observar o resultado."
+      ],
+      "expected_result": "Não determinado: o documento recusa apenas prazos \"anteriores\" ao momento atual e não define o tratamento de prazo igual ao momento atual nem a precisão temporal.",
+      "requirement_reference": "RF18 (limite não definido)",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Resultado esperado indeterminado; instante exato não reproduzível sem definir precisão e relógio."
+    },
+    {
+      "test_id": "C05-TC05",
+      "objective": "Verificar que o status de uma tarefa pode ser alterado para um estado reconhecido pelo sistema.",
+      "preconditions": "Usuário autenticado; tarefa existente; ao menos um status reconhecido conhecido (o documento não os enumera).",
+      "inputs": "Um valor de status reconhecido pelo sistema (a ser obtido de fonte externa ao documento).",
+      "steps": [
+        "Criar uma tarefa.",
+        "Alterar o status para um estado reconhecido.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "O sistema aceita a alteração e a tarefa passa a ter o status informado. Valores e formato não determinados.",
+      "requirement_reference": "RF19 - Alterar status: \"O sistema deve permitir alterar o status para um estado reconhecido pelo sistema.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não lista os estados reconhecidos (nem o que indica \"concluída\") nem define o contrato da operação."
+    },
+    {
+      "test_id": "C05-TC06",
+      "objective": "Verificar que um status não reconhecido pelo sistema não é aplicado.",
+      "preconditions": "Usuário autenticado; tarefa existente com status conhecido.",
+      "inputs": "Valor de status que certamente não pertence ao conjunto reconhecido (ex.: texto arbitrário sem relação com o domínio).",
+      "steps": [
+        "Tentar alterar o status para o valor não reconhecido.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "O status não é alterado para o valor não reconhecido (inferência da expressão \"estado reconhecido\"). Forma da recusa e código de erro não determinados.",
+      "requirement_reference": "RF19 (\"estado reconhecido pelo sistema\")",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o conjunto de estados válidos, o contrato e a forma de rejeição; o documento não afirma explicitamente que haverá rejeição."
+    },
+    {
+      "test_id": "C05-TC07",
+      "objective": "Verificar que tarefa com prazo vencido e não concluída é identificada como em atraso.",
+      "preconditions": "Tarefa com prazo vencido e status diferente de concluído. Como RF18 impede definir prazo passado, é necessário meio para o prazo vencer (aguardar o tempo ou manipular o relógio).",
+      "inputs": "Tarefa com prazo curto futuro; espera até o prazo passar; status não concluído.",
+      "steps": [
+        "Criar tarefa e definir prazo futuro próximo.",
+        "Manter status não concluído.",
+        "Aguardar o prazo expirar.",
+        "Consultar/identificar tarefas em atraso."
+      ],
+      "expected_result": "A tarefa é identificada como em atraso. Forma de identificação (campo, filtro, listagem) não determinada.",
+      "requirement_reference": "RF20 - Identificar atraso",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há definição de como o atraso é exposto (campo, endpoint, filtro), nem de qual status significa concluído; também não há mecanismo especificado para controlar o tempo."
+    },
+    {
+      "test_id": "C05-TC08",
+      "objective": "Verificar que tarefa com prazo vencido mas concluída não é identificada como em atraso.",
+      "preconditions": "Tarefa com prazo expirado e status concluído.",
+      "inputs": "Tarefa com prazo expirado; status \"concluído\" (valor exato não definido).",
+      "steps": [
+        "Criar tarefa com prazo futuro próximo.",
+        "Alterar o status para concluído antes ou depois do vencimento.",
+        "Aguardar o prazo expirar (se necessário).",
+        "Consultar/identificar tarefas em atraso."
+      ],
+      "expected_result": "A tarefa não é identificada como em atraso.",
+      "requirement_reference": "RF20: \"prazo vencido que ainda não foram concluídas\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Estado de conclusão não nomeado e mecanismo de identificação de atraso não definido."
+    },
+    {
+      "test_id": "C05-TC09",
+      "objective": "Verificar que tarefa com prazo ainda não vencido não é identificada como em atraso.",
+      "preconditions": "Tarefa com prazo futuro e não concluída.",
+      "inputs": "Prazo futuro distante.",
+      "steps": [
+        "Criar tarefa e definir prazo futuro distante.",
+        "Consultar/identificar tarefas em atraso."
+      ],
+      "expected_result": "A tarefa não é identificada como em atraso (inferência da condição \"prazo vencido\").",
+      "requirement_reference": "RF20",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Mecanismo de identificação de atraso não definido."
+    },
+    {
+      "test_id": "C05-TC10",
+      "objective": "Verificar que uma tarefa em atraso deixa de ser identificada como atrasada após ser concluída.",
+      "preconditions": "Tarefa com prazo vencido, não concluída, identificada como em atraso.",
+      "inputs": "Alteração de status para o estado de conclusão.",
+      "steps": [
+        "Obter tarefa em atraso (TC07).",
+        "Alterar o status para concluído.",
+        "Consultar/identificar tarefas em atraso."
+      ],
+      "expected_result": "A tarefa deixa de ser identificada como em atraso.",
+      "requirement_reference": "RF19 e RF20",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o nome do estado de conclusão, o contrato de alteração de status e a forma de identificação de atraso; o documento não especifica se a transição para concluído é permitida a partir de qualquer estado."
+    },
+    {
+      "test_id": "C05-TC11",
+      "objective": "Explorar o tratamento de tarefa sem prazo definido quanto à identificação de atraso.",
+      "preconditions": "Tarefa sem prazo de vencimento, não concluída.",
+      "inputs": "Tarefa criada sem prazo.",
+      "steps": [
+        "Criar tarefa sem definir prazo.",
+        "Consultar/identificar tarefas em atraso."
+      ],
+      "expected_result": "Não determinado explicitamente; RF20 exige \"prazo vencido\", o que sugere que tarefa sem prazo não seja atrasada, mas o documento não afirma isso.",
+      "requirement_reference": "RF20 (caso não coberto)",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Comportamento não especificado e mecanismo de identificação indefinido; também não se sabe se o prazo é opcional."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não define endpoints, métodos HTTP, URLs base, formatos de request/response, códigos de status nem estrutura de erros; por isso nenhum caso é automatizável em Vitest/API sem inventar contrato.",
+    "Formato do campo de prazo (nome, tipo, ISO 8601, fuso horário, precisão) não especificado.",
+    "Prazo igual ao momento atual: RF18 recusa apenas prazos 'anteriores'; o limite e a fonte de relógio não são definidos.",
+    "Conjunto de estados reconhecidos não enumerado; não se sabe qual estado representa 'concluída', qual é o status inicial, nem se há restrições de transição.",
+    "Não se especifica a forma de rejeição de status não reconhecido (RF19 só diz permitir alteração para estado reconhecido).",
+    "Forma de identificação de atraso (RF20) não definida: campo calculado, filtro, listagem dedicada, notificação; não se sabe se é calculada em tempo de consulta ou persistida.",
+    "Tarefas sem prazo: não está definido se o prazo é opcional nem como RF20 as trata.",
+    "Não está claro se definir prazo e alterar status exigem autenticação, nem se são restritos ao criador (RF15 restringe 'edição' ao criador; se prazo/status contam como edição, e se o responsável pode alterar o status, não é especificado).",
+    "Não se especifica o comportamento ao definir prazo/status em tarefa inexistente.",
+    "Não há especificação se o prazo pode ser removido ou alterado após ser definido, nem se RF18 se aplica a alterações; assumido apenas como inferência em C05-TC03.",
+    "Para testar atraso, é preciso que o prazo expire sem poder defini-lo no passado (RF18); o documento não oferece mecanismo (relógio controlável, tolerância) para isso."
+  ]
+}

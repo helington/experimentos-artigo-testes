@@ -1,0 +1,373 @@
+{
+  "scenario_id": "C03",
+  "test_cases": [
+    {
+      "test_id": "C03-TC01",
+      "objective": "Verificar que um usuário autenticado consegue criar uma tarefa com título e descrição válidos.",
+      "preconditions": "Usuário cadastrado e autenticado (token obtido via login, conforme Sessão 2).",
+      "inputs": "Título não vazio (ex.: 'Revisar relatório'); descrição preenchida (ex.: 'Revisar o relatório mensal').",
+      "steps": [
+        "Autenticar o usuário e obter o token.",
+        "Solicitar a criação de uma tarefa com título e descrição válidos, enviando o token.",
+        "Verificar o resultado da criação."
+      ],
+      "expected_result": "A tarefa é criada com o título e a descrição informados. Código de status, formato da resposta e campos retornados NÃO estão especificados no documento.",
+      "requirement_reference": "Sessão 1: 'eu penso em título e uma descrição' / 'o título não pode vir vazio'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, método, formato de payload, formato de resposta nem códigos de status para criação de tarefa."
+    },
+    {
+      "test_id": "C03-TC02",
+      "objective": "Verificar que a criação de tarefa com título vazio é recusada.",
+      "preconditions": "Usuário cadastrado e autenticado.",
+      "inputs": "Título vazio (string vazia); descrição qualquer.",
+      "steps": [
+        "Autenticar o usuário.",
+        "Solicitar a criação de tarefa com título vazio.",
+        "Verificar a resposta e que nenhuma tarefa foi criada."
+      ],
+      "expected_result": "A criação é recusada e nenhuma tarefa é criada. Código de erro e mensagem NÃO estão especificados.",
+      "requirement_reference": "Sessão 1: 'o título não pode vir vazio'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o contrato da API (endpoint, payload, código/forma de erro) e a forma de verificar que nada foi criado (endpoint de consulta não especificado)."
+    },
+    {
+      "test_id": "C03-TC03",
+      "objective": "Registrar o comportamento da criação de tarefa sem descrição (obrigatoriedade da descrição em aberto).",
+      "preconditions": "Usuário autenticado.",
+      "inputs": "Título válido; descrição ausente ou vazia.",
+      "steps": [
+        "Solicitar a criação de tarefa com título válido e sem descrição.",
+        "Observar o resultado."
+      ],
+      "expected_result": "INDETERMINADO: o documento afirma que a obrigatoriedade da descrição será fechada depois. Não há resultado esperado definido.",
+      "requirement_reference": "Sessão 1: 'A descrição a gente volta depois pra fechar se precisa preencher sempre.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Regra funcional não definida no documento; contrato de API também ausente."
+    },
+    {
+      "test_id": "C03-TC04",
+      "objective": "Verificar que operações de tarefa sem autenticação são rejeitadas (criação, edição, exclusão, lista de atribuídas).",
+      "preconditions": "Nenhum token enviado. Existe ao menos uma tarefa (para edição/exclusão).",
+      "inputs": "Requisições às rotas de tarefa sem credenciais de autenticação.",
+      "steps": [
+        "Enviar requisição de criação de tarefa sem token.",
+        "Enviar requisição de edição de tarefa existente sem token.",
+        "Enviar requisição de exclusão de tarefa existente sem token.",
+        "Enviar requisição à lista de atribuídas sem token.",
+        "Verificar que nenhuma foi aceita e que a tarefa existente permanece inalterada."
+      ],
+      "expected_result": "Todas as requisições são recusadas ('Não pode passar'). Código de status (ex.: 401) NÃO está especificado no documento.",
+      "requirement_reference": "Sessão 2: 'Essas rotas precisam de autenticação.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoints, métodos e códigos de status de rejeição não estão especificados; o documento não lista exaustivamente quais rotas são 'de tarefa'."
+    },
+    {
+      "test_id": "C03-TC05",
+      "objective": "Verificar que após logout o token anterior não permite mais acessar rotas de tarefa.",
+      "preconditions": "Usuário autenticado com token T; logout realizado com T.",
+      "inputs": "Token T usado após logout.",
+      "steps": [
+        "Autenticar e obter o token T.",
+        "Encerrar a sessão (logout) com T.",
+        "Reenviar T em uma rota de tarefa."
+      ],
+      "expected_result": "A requisição com T é recusada (não continua entrando). Código de status NÃO especificado.",
+      "requirement_reference": "Sessão 2: 'sair da conta tem que encerrar a sessão... Se eu mandar de novo o que eu usava antes, não era pra continuar entrando.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoints de login/logout e das rotas de tarefa, e formato do token/cabeçalho, não estão definidos."
+    },
+    {
+      "test_id": "C03-TC06",
+      "objective": "Verificar que o criador da tarefa consegue editá-la.",
+      "preconditions": "Usuário A autenticado e criador de uma tarefa existente.",
+      "inputs": "Novos valores para campos editáveis (ex.: título). Quais campos são editáveis não é especificado de forma exaustiva.",
+      "steps": [
+        "Como A, editar a tarefa criada por A.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A edição é aceita e a tarefa reflete os novos valores. Detalhes de resposta NÃO especificados.",
+      "requirement_reference": "Sessão 2: 'quero editar'; Sessão 3: 'Pra editar, fica com quem criou a tarefa.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Sem endpoint, método, payload e forma de consulta da tarefa."
+    },
+    {
+      "test_id": "C03-TC07",
+      "objective": "Verificar que o responsável (não criador) não consegue editar a tarefa.",
+      "preconditions": "Usuário A criou a tarefa e a atribuiu ao usuário B; B autenticado.",
+      "inputs": "Alteração de campo por B.",
+      "steps": [
+        "Como B, tentar editar a tarefa criada por A e atribuída a B.",
+        "Verificar resultado e que a tarefa permanece inalterada."
+      ],
+      "expected_result": "A edição por B não é permitida (edição fica com quem criou). Código de status e mensagem NÃO especificados.",
+      "requirement_reference": "Sessão 3: 'Quem tá como responsável ganha edição também?' — 'Pra editar, fica com quem criou a tarefa.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta contrato da API e o código de rejeição (ex.: proibido vs. não encontrado) não é definido."
+    },
+    {
+      "test_id": "C03-TC08",
+      "objective": "Verificar que um usuário que não é criador nem responsável não consegue editar a tarefa de outro.",
+      "preconditions": "Tarefa criada por A; usuário C autenticado, sem relação com a tarefa.",
+      "inputs": "Alteração por C.",
+      "steps": [
+        "Como C, tentar editar a tarefa de A.",
+        "Verificar que não houve alteração."
+      ],
+      "expected_result": "A edição não é permitida, por inferência de 'edição fica com quem criou'. Código de status NÃO especificado.",
+      "requirement_reference": "Sessão 3: 'Pra editar, fica com quem criou a tarefa.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Sem contrato da API; o documento não trata explicitamente terceiros sem relação com a tarefa."
+    },
+    {
+      "test_id": "C03-TC09",
+      "objective": "Verificar a exclusão de uma tarefa existente.",
+      "preconditions": "Tarefa existente e usuário autenticado (criador).",
+      "inputs": "Identificador da tarefa existente.",
+      "steps": [
+        "Solicitar a exclusão da tarefa.",
+        "Tentar consultar/editar a tarefa novamente."
+      ],
+      "expected_result": "A tarefa é excluída e deixa de existir. Resposta, e quem tem permissão de excluir, NÃO estão especificados (o documento só trata a permissão de edição).",
+      "requirement_reference": "Sessão 2: 'quero editar e também poder excluir.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Sem endpoint/método de exclusão e sem regra de permissão para exclusão; comportamento pós-exclusão não definido."
+    },
+    {
+      "test_id": "C03-TC10",
+      "objective": "Registrar o comportamento de edição/exclusão com ID inexistente ou de outra tarefa.",
+      "preconditions": "Usuário autenticado; ID que não corresponde a nenhuma tarefa existente (ex.: excluída anteriormente).",
+      "inputs": "ID inexistente/antigo.",
+      "steps": [
+        "Solicitar edição com ID inexistente.",
+        "Solicitar exclusão com ID inexistente.",
+        "Observar resultados."
+      ],
+      "expected_result": "INDETERMINADO: o documento adia os casos de ID velho/de outra tarefa ('tem uns casos aí pra detalhar depois'). Sem resultado esperado definido.",
+      "requirement_reference": "Sessão 2: 'Se mandarem um ID velho ou de outra tarefa, tem uns casos aí pra detalhar depois.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Regra não especificada e contrato da API ausente."
+    },
+    {
+      "test_id": "C03-TC11",
+      "objective": "Verificar a atribuição de responsável a uma tarefa, indicando um usuário cadastrado.",
+      "preconditions": "Tarefa criada por A; usuário B cadastrado.",
+      "inputs": "Identificação de B como responsável (forma de identificação não especificada).",
+      "steps": [
+        "Como A, atribuir a tarefa a B.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A tarefa passa a ter B como responsável. Formato de resposta NÃO especificado.",
+      "requirement_reference": "Sessão 3: 'colocar um responsável... tem que ser alguém cadastrado.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não definido se a atribuição ocorre na criação ou edição, nem o nome do campo/identificador do usuário, nem endpoint."
+    },
+    {
+      "test_id": "C03-TC12",
+      "objective": "Verificar que atribuir a tarefa a um usuário inexistente é recusado.",
+      "preconditions": "Tarefa criada por A autenticado.",
+      "inputs": "Identificador de usuário que não existe no sistema.",
+      "steps": [
+        "Tentar atribuir a tarefa a usuário inexistente.",
+        "Verificar que a tarefa não aponta para esse usuário."
+      ],
+      "expected_result": "A atribuição é recusada e a tarefa não referencia o usuário inexistente. Código de erro NÃO especificado.",
+      "requirement_reference": "Sessão 3: 'Se essa pessoa nem existe no sistema, não dá pra deixar a tarefa apontando pra ela.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Sem endpoint, campo de responsável, formato de identificador e código de erro."
+    },
+    {
+      "test_id": "C03-TC13",
+      "objective": "Verificar a troca de responsável de uma tarefa já atribuída.",
+      "preconditions": "Tarefa de A atribuída a B; usuário D cadastrado.",
+      "inputs": "Identificação de D como novo responsável.",
+      "steps": [
+        "Como A, reatribuir a tarefa a D.",
+        "Consultar a lista de atribuídas de B e de D."
+      ],
+      "expected_result": "D passa a ser o responsável; a tarefa consta para D. Se deixa de constar para B não é explicitado, mas decorre de a lista mostrar as 'atribuídas a ela'. Detalhes NÃO especificados.",
+      "requirement_reference": "Sessão 3: 'trocar depois'; 'cada pessoa vê as que foram atribuídas a ela.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Sem endpoints; quem pode reatribuir não está explícito."
+    },
+    {
+      "test_id": "C03-TC14",
+      "objective": "Verificar que a lista de atribuídas mostra a cada usuário somente as tarefas atribuídas a ele.",
+      "preconditions": "Tarefa T1 atribuída a B; tarefa T2 atribuída a D; B e D autenticados.",
+      "inputs": "Consulta da lista de atribuídas por B e por D.",
+      "steps": [
+        "Como B, consultar a lista de atribuídas.",
+        "Como D, consultar a lista de atribuídas."
+      ],
+      "expected_result": "B vê T1 e não T2; D vê T2 e não T1.",
+      "requirement_reference": "Sessão 3: 'Na lista de atribuídas, cada pessoa vê as que foram atribuídas a ela.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint da lista de atribuídas, formato de resposta e de autenticação (cabeçalho) não especificados."
+    },
+    {
+      "test_id": "C03-TC15",
+      "objective": "Verificar que o responsável consegue consultar a tarefa que lhe foi atribuída.",
+      "preconditions": "Tarefa de A atribuída a B; B autenticado.",
+      "inputs": "Identificador da tarefa.",
+      "steps": [
+        "Como B, consultar a tarefa atribuída a B."
+      ],
+      "expected_result": "B consegue consultar a tarefa. Formato da resposta NÃO especificado.",
+      "requirement_reference": "Sessão 3: 'O responsável precisa conseguir consultar aquilo que ficou com ele.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint de consulta individual não especificado."
+    },
+    {
+      "test_id": "C03-TC16",
+      "objective": "Verificar a criação de tarefa com vencimento futuro.",
+      "preconditions": "Usuário autenticado.",
+      "inputs": "Data de vencimento claramente posterior ao momento atual (formato de data não especificado).",
+      "steps": [
+        "Criar tarefa informando vencimento futuro.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A tarefa é criada com o vencimento informado.",
+      "requirement_reference": "Sessão 3: 'na tarefa, eu quero conseguir botar um vencimento.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Nome do campo, formato de data e endpoint não especificados."
+    },
+    {
+      "test_id": "C03-TC17",
+      "objective": "Verificar que vencimento já passado é recusado na criação.",
+      "preconditions": "Usuário autenticado.",
+      "inputs": "Data de vencimento claramente anterior ao momento atual.",
+      "steps": [
+        "Tentar criar tarefa com vencimento no passado.",
+        "Verificar que não foi criada."
+      ],
+      "expected_result": "A criação é recusada. Código/mensagem de erro NÃO especificados.",
+      "requirement_reference": "Sessão 3: 'Se já passou, tem que recusar, senão dá pra nascer vencida sem querer.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Sem formato de data, campo e endpoint; código de erro não definido."
+    },
+    {
+      "test_id": "C03-TC18",
+      "objective": "Verificar que alterar o vencimento de uma tarefa existente para uma data passada é recusado.",
+      "preconditions": "Tarefa existente do usuário A autenticado, com vencimento futuro.",
+      "inputs": "Nova data de vencimento no passado.",
+      "steps": [
+        "Editar a tarefa com novo vencimento no passado.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A edição é recusada e o vencimento anterior é mantido (a manutenção do valor anterior decorre da recusa). Código de erro NÃO especificado.",
+      "requirement_reference": "Sessão 3: 'Isso vale quando a pessoa muda o prazo também.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Sem contrato da API."
+    },
+    {
+      "test_id": "C03-TC19",
+      "objective": "Registrar o comportamento com vencimento igual ao instante atual.",
+      "preconditions": "Usuário autenticado.",
+      "inputs": "Vencimento igual ao momento da requisição.",
+      "steps": [
+        "Criar/editar tarefa com vencimento igual ao instante atual."
+      ],
+      "expected_result": "INDETERMINADO: a comparação no mesmo instante será definida depois.",
+      "requirement_reference": "Sessão 3: 'O detalhe de comparar no mesmo instante a gente fecha depois.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Regra não definida e inviável de controlar sem contrato/relógio."
+    },
+    {
+      "test_id": "C03-TC20",
+      "objective": "Verificar a mudança de status de uma tarefa para um estado conhecido pelo sistema (início/conclusão do trabalho).",
+      "preconditions": "Tarefa existente; usuário autorizado.",
+      "inputs": "Um status válido do sistema (os valores NÃO são listados no documento).",
+      "steps": [
+        "Alterar o status da tarefa ao iniciar o trabalho.",
+        "Alterar o status ao concluir.",
+        "Consultar a tarefa após cada mudança."
+      ],
+      "expected_result": "O status é atualizado para o novo estado. Nomes dos estados, transições permitidas e quem pode alterar NÃO estão especificados.",
+      "requirement_reference": "Sessão 3: 'o status tem que mudar quando começar ou terminar o trabalho. Mas seguindo os estados que o sistema conhece.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Valores de status, transições e endpoint ausentes."
+    },
+    {
+      "test_id": "C03-TC21",
+      "objective": "Verificar que um status fora dos estados conhecidos é recusado.",
+      "preconditions": "Tarefa existente; usuário autorizado.",
+      "inputs": "Valor de status que claramente não pertence ao sistema (ex.: 'xyz-invalido').",
+      "steps": [
+        "Tentar alterar o status para o valor inválido.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A alteração é recusada e o status permanece. Código de erro NÃO especificado.",
+      "requirement_reference": "Sessão 3: 'seguindo os estados que o sistema conhece.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Conjunto de estados válidos e contrato da API não definidos; a recusa explícita é inferência da frase."
+    },
+    {
+      "test_id": "C03-TC22",
+      "objective": "Verificar que tarefa com prazo vencido e não concluída é considerada atrasada.",
+      "preconditions": "Tarefa não concluída cujo prazo já passou (obtenção via passagem do tempo/controle de relógio, pois criar com data passada é recusado).",
+      "inputs": "Tarefa com prazo passado e status diferente de concluída.",
+      "steps": [
+        "Preparar tarefa com vencimento futuro e aguardar/simular a passagem do prazo.",
+        "Consultar a indicação de atraso."
+      ],
+      "expected_result": "A tarefa é identificada como atrasada. Forma de indicação (campo, filtro, endpoint) NÃO especificada.",
+      "requirement_reference": "Sessão 3: 'Pra ver o atraso, a gente olha se o prazo passou e se ainda não foi concluída.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há como expressar o atraso na API (campo/endpoint); não é possível criar tarefa já vencida; relógio controlável não definido."
+    },
+    {
+      "test_id": "C03-TC23",
+      "objective": "Verificar que tarefa concluída com prazo passado não aparece como atrasada.",
+      "preconditions": "Tarefa com prazo passado e status concluída.",
+      "inputs": "Tarefa concluída antes do prazo, cujo prazo depois venceu.",
+      "steps": [
+        "Concluir a tarefa.",
+        "Aguardar/simular a passagem do prazo.",
+        "Consultar a indicação de atraso."
+      ],
+      "expected_result": "A tarefa não é indicada como atrasada.",
+      "requirement_reference": "Sessão 3: 'Se terminou, eu não quero que continue aparecendo como atrasada só porque tem uma data antiga.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Mesma ausência de contrato do caso de atraso; nome do status 'concluída' não especificado."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não define nenhum endpoint, método HTTP, formato de payload/resposta, nomes de campos nem formato de cabeçalho de autenticação para tarefas; por isso nenhum caso foi automatizado.",
+    "Códigos de status e mensagens de erro não são definidos para nenhuma rejeição (título vazio, não autenticado, não autorizado, usuário inexistente, vencimento passado, status inválido).",
+    "Obrigatoriedade da descrição está explicitamente em aberto.",
+    "Não há regras para título composto só de espaços, tamanhos máximos ou limites de campos.",
+    "Permissão de exclusão não está especificada (só a de edição pertence ao criador); também não está claro se o criador pode atribuir/reatribuir ou se o responsável pode alterar status.",
+    "Comportamento para IDs inexistentes, antigos ou de outra tarefa está adiado ('detalhar depois').",
+    "Comparação de vencimento igual ao instante atual está em aberto; formato de data/fuso horário não especificado.",
+    "Conjunto de estados de status, nomes e transições permitidas não estão listados ('estados que o sistema conhece').",
+    "Indicação de 'atrasada' não tem representação especificada (campo, filtro ou endpoint); como obter tarefa vencida, dado que vencimento passado é recusado, depende de controle de relógio não especificado.",
+    "Não está definido se atribuição pode ser feita na criação, se vencimento e responsável são opcionais, nem como identificar o usuário responsável.",
+    "Existência e contrato de consulta individual/lista geral de tarefas não são especificados (apenas a 'lista de atribuídas' e a consulta pelo responsável).",
+    "Visibilidade das tarefas para terceiros (nem criador nem responsável) não está especificada.",
+    "Endpoints e detalhes de login/logout (usados como pré-condição) também não são definidos no documento."
+  ]
+}

@@ -1,0 +1,222 @@
+{
+  "scenario_id": "C03",
+  "test_cases": [
+    {
+      "test_id": "C03-CT01",
+      "objective": "Verificar que um usuário autenticado consegue criar uma tarefa informando título e descrição.",
+      "preconditions": "Existe um usuário cadastrado (nome, e-mail em formato válido, senha com pelo menos 8 caracteres) que fez login e recebeu um token.",
+      "inputs": "Título: 'Preparar relatório mensal'; Descrição: 'Consolidar os indicadores de outubro'; token válido.",
+      "steps": [
+        "Autenticar-se com e-mail e senha do usuário e obter o token.",
+        "Enviar a solicitação de criação de tarefa, com o token, informando título e descrição.",
+        "Verificar o resultado da operação."
+      ],
+      "expected_result": "A tarefa é criada com o título e a descrição informados. O documento não define o formato da resposta, o código de status, os campos devolvidos (por exemplo, ID) nem o estado inicial da tarefa.",
+      "requirement_reference": "Sessão 1: 'quando a pessoa entra e quer criar uma tarefa, eu penso em título e uma descrição, pra ela explicar o que tem que fazer.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, método HTTP, formato do payload, nomes de campos, formato da resposta nem códigos de status para a criação de tarefas ou para o login."
+    },
+    {
+      "test_id": "C03-CT02",
+      "objective": "Verificar que a criação de tarefa com título vazio é recusada.",
+      "preconditions": "Usuário cadastrado e autenticado, com token válido.",
+      "inputs": "Título: '' (string vazia); Descrição: 'Descrição qualquer'; token válido.",
+      "steps": [
+        "Autenticar-se e obter o token.",
+        "Enviar a solicitação de criação de tarefa com título vazio e descrição preenchida.",
+        "Verificar que a tarefa não foi criada."
+      ],
+      "expected_result": "A criação é recusada e nenhuma tarefa é criada. O documento não especifica a mensagem nem o código de erro.",
+      "requirement_reference": "Sessão 1: 'E o título não pode vir vazio. Senão fica aquela tarefa que você abre na lista e não sabe nem do que se trata.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há contrato de API (endpoint, payload, código/mensagem de erro) para criação de tarefas nem forma especificada de confirmar que a tarefa não foi persistida."
+    },
+    {
+      "test_id": "C03-CT03",
+      "objective": "Verificar o tratamento da criação de tarefa sem o campo título (ausente) e com título composto apenas de espaços.",
+      "preconditions": "Usuário cadastrado e autenticado, com token válido.",
+      "inputs": "Variante A: requisição sem o campo título. Variante B: título '   ' (somente espaços). Descrição preenchida nas duas.",
+      "steps": [
+        "Autenticar-se e obter o token.",
+        "Enviar a criação de tarefa sem o campo título (variante A).",
+        "Enviar a criação de tarefa com título só de espaços (variante B).",
+        "Verificar o resultado de cada variante."
+      ],
+      "expected_result": "Variante A: espera-se recusa, por interpretação de 'título não pode vir vazio', mas a ausência do campo não é tratada explicitamente. Variante B: O RESULTADO NÃO ESTÁ DEFINIDO. O documento não diz se um título só com espaços conta como vazio.",
+      "requirement_reference": "Sessão 1: 'E o título não pode vir vazio.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o contrato de API. Também não está definido se um título ausente ou só com espaços conta como vazio."
+    },
+    {
+      "test_id": "C03-CT04",
+      "objective": "Verificar o comportamento ao criar uma tarefa sem descrição.",
+      "preconditions": "Usuário cadastrado e autenticado, com token válido.",
+      "inputs": "Título: 'Revisar contrato'; descrição ausente ou vazia; token válido.",
+      "steps": [
+        "Autenticar-se e obter o token.",
+        "Enviar a criação de tarefa só com o título, sem descrição.",
+        "Verificar se a tarefa foi criada ou recusada."
+      ],
+      "expected_result": "O RESULTADO NÃO ESTÁ DEFINIDO. O documento deixa em aberto se a descrição é obrigatória ('A descrição a gente volta depois pra fechar se precisa preencher sempre'). O caso serve para registrar o comportamento observado e levá-lo à validação com os stakeholders.",
+      "requirement_reference": "Sessão 1: 'A descrição a gente volta depois pra fechar se precisa preencher sempre.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "A regra de obrigatoriedade da descrição está em aberto e falta o contrato de API."
+    },
+    {
+      "test_id": "C03-CT05",
+      "objective": "Verificar que as operações de tarefa (criar, editar, excluir) exigem autenticação.",
+      "preconditions": "Existe ao menos uma tarefa criada por um usuário cadastrado (para as variantes de edição e exclusão).",
+      "inputs": "Requisições de criação, edição e exclusão de tarefa sem token; e as mesmas requisições com um token inválido ou malformado.",
+      "steps": [
+        "Sem enviar token, solicitar a criação de uma tarefa com título válido.",
+        "Sem enviar token, solicitar a edição de uma tarefa existente.",
+        "Sem enviar token, solicitar a exclusão de uma tarefa existente.",
+        "Repetir as três operações com um token inválido.",
+        "Com o criador autenticado, confirmar que a tarefa existente não foi alterada nem excluída."
+      ],
+      "expected_result": "Todas as operações são recusadas ('Não pode passar') e nenhuma tarefa é criada, alterada ou excluída. O documento não especifica o código nem a mensagem de erro.",
+      "requirement_reference": "Sessão 2: 'E se eu pegar uma chamada de tarefa e fizer direto, sem estar logada? ... Não pode passar. Essas rotas precisam de autenticação.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoints, mecanismo de envio do token (header/esquema) e o código de erro de não autenticado não estão definidos."
+    },
+    {
+      "test_id": "C03-CT06",
+      "objective": "Verificar que o token anterior não permite operar tarefas depois do logout.",
+      "preconditions": "Usuário cadastrado e autenticado, com token T. Existe uma tarefa criada por esse usuário.",
+      "inputs": "Token T, já encerrado por logout; dados de edição da tarefa (novo título 'Título após logout').",
+      "steps": [
+        "Autenticar-se e guardar o token T.",
+        "Criar uma tarefa usando T.",
+        "Fazer logout usando T.",
+        "Tentar criar, editar e excluir tarefas reutilizando T.",
+        "Autenticar-se de novo e confirmar que a tarefa original continua inalterada."
+      ],
+      "expected_result": "Após o logout, as operações com o token T são recusadas ('não era pra continuar entrando') e a tarefa não sofre alterações. O código e a mensagem de erro não estão especificados.",
+      "requirement_reference": "Sessão 2: 'E sair da conta tem que encerrar a sessão mesmo, né? Se eu mandar de novo o que eu usava antes, não era pra continuar entrando. — Isso.' e 'Essas rotas precisam de autenticação.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há contrato de API para logout nem para as rotas de tarefas, e não está definido como o token é transmitido."
+    },
+    {
+      "test_id": "C03-CT07",
+      "objective": "Verificar que o criador consegue editar uma tarefa existente.",
+      "preconditions": "Usuário A cadastrado e autenticado. A criou uma tarefa com título 'Título original' e descrição 'Descrição original'.",
+      "inputs": "ID da tarefa criada por A; novo título 'Título atualizado'; nova descrição 'Descrição atualizada'; token de A.",
+      "steps": [
+        "Autenticar-se como A.",
+        "Criar a tarefa e guardar o ID dela.",
+        "Enviar a edição da tarefa com o novo título e a nova descrição.",
+        "Consultar a tarefa e verificar os valores."
+      ],
+      "expected_result": "A edição é aceita e a tarefa passa a ter o título e a descrição atualizados. O documento não define o formato da resposta nem quais campos são editáveis além de título e descrição.",
+      "requirement_reference": "Sessão 2: 'quando eu já tenho uma, quero editar e também poder excluir.' Sessão 3: 'Pra editar, fica com quem criou a tarefa.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoints de edição e consulta, método HTTP, payload e resposta não estão especificados. Também não está claro se a edição é parcial ou completa."
+    },
+    {
+      "test_id": "C03-CT08",
+      "objective": "Verificar o tratamento de uma edição que deixa o título vazio.",
+      "preconditions": "Usuário A autenticado, com uma tarefa criada por ele e título 'Título válido'.",
+      "inputs": "ID da tarefa; novo título '' (vazio); token de A.",
+      "steps": [
+        "Autenticar-se como A e criar a tarefa.",
+        "Enviar a edição da tarefa com título vazio.",
+        "Consultar a tarefa e verificar o título."
+      ],
+      "expected_result": "O RESULTADO NÃO ESTÁ EXPLICITAMENTE DEFINIDO. A regra 'o título não pode vir vazio' foi dita no contexto da criação. Se ela também valer para a edição, espera-se recusa e a manutenção de 'Título válido', mas o documento não confirma isso.",
+      "requirement_reference": "Sessão 1: 'E o título não pode vir vazio.' Sessão 2: 'quero editar'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não está definido se a validação do título vale na edição, e não há contrato de API."
+    },
+    {
+      "test_id": "C03-CT09",
+      "objective": "Verificar que um usuário que não criou a tarefa (incluindo o responsável atribuído) não consegue editá-la.",
+      "preconditions": "Usuários A e B cadastrados e autenticados. A criou uma tarefa com título 'Tarefa de A'. Variante: A tarefa foi atribuída a B como responsável.",
+      "inputs": "ID da tarefa de A; novo título 'Alterado por B'; token de B.",
+      "steps": [
+        "Autenticar-se como A, criar a tarefa e guardar o ID.",
+        "(Variante) Atribuir a tarefa a B como responsável.",
+        "Autenticar-se como B.",
+        "Enviar a edição da tarefa com o token de B.",
+        "Autenticado como A, consultar a tarefa e verificar que o título continua 'Tarefa de A'."
+      ],
+      "expected_result": "A edição feita por B é recusada, sem ou com atribuição, e a tarefa continua inalterada. O código e a mensagem de erro não estão definidos. Pela Sessão 3, B como responsável pode consultar a tarefa, mas não editá-la.",
+      "requirement_reference": "Sessão 3: 'Quem tá como responsável ganha edição também? — Pra editar, fica com quem criou a tarefa. O responsável precisa conseguir consultar aquilo que ficou com ele.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoints de edição e atribuição e o código de erro de acesso negado não estão definidos. Também não se sabe se a negação deve ser indistinguível de 'não encontrado'."
+    },
+    {
+      "test_id": "C03-CT10",
+      "objective": "Verificar que o criador consegue excluir uma tarefa existente e que ela deixa de estar disponível.",
+      "preconditions": "Usuário A autenticado, com uma tarefa criada por ele.",
+      "inputs": "ID da tarefa criada por A; token de A.",
+      "steps": [
+        "Autenticar-se como A e criar a tarefa.",
+        "Enviar a exclusão da tarefa pelo ID.",
+        "Tentar consultar a tarefa excluída."
+      ],
+      "expected_result": "A exclusão é aceita. A tarefa não deveria mais estar disponível depois, mas o documento não define o comportamento da consulta (código/mensagem) nem se a exclusão é física ou lógica.",
+      "requirement_reference": "Sessão 2: 'quando eu já tenho uma, quero editar e também poder excluir.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoints de exclusão e consulta, a resposta e o comportamento após a exclusão não estão especificados."
+    },
+    {
+      "test_id": "C03-CT11",
+      "objective": "Verificar o tratamento da edição e da exclusão com ID inexistente ou de tarefa já excluída ('ID velho').",
+      "preconditions": "Usuário A autenticado. Uma tarefa criada e depois excluída por A (ID velho conhecido). Um ID que nunca existiu.",
+      "inputs": "ID de tarefa já excluída; ID nunca utilizado; dados de edição válidos (título 'Novo título'); token de A.",
+      "steps": [
+        "Autenticar-se como A, criar uma tarefa, guardar o ID e excluí-la.",
+        "Tentar editar a tarefa com o ID excluído.",
+        "Tentar excluir de novo a tarefa com o ID excluído.",
+        "Tentar editar e excluir com um ID que nunca existiu."
+      ],
+      "expected_result": "O RESULTADO NÃO ESTÁ DEFINIDO. Pelo documento, as operações de manutenção valem para 'tarefa que existe', o que sugere que não devem ter efeito sobre IDs inexistentes. O comportamento esperado (erro, código, mensagem, idempotência da exclusão) ficou explicitamente 'pra detalhar depois'.",
+      "requirement_reference": "Sessão 2: 'Certo, estamos falando de tarefa que existe. Se mandarem um ID velho ou de outra tarefa, tem uns casos aí pra detalhar depois.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O comportamento esperado para IDs inexistentes ou velhos foi adiado pelos stakeholders, e não há contrato de API."
+    },
+    {
+      "test_id": "C03-CT12",
+      "objective": "Verificar o tratamento da exclusão de uma tarefa por um usuário que não a criou ('ID de outra tarefa').",
+      "preconditions": "Usuários A e B cadastrados e autenticados. A criou uma tarefa.",
+      "inputs": "ID da tarefa de A; token de B.",
+      "steps": [
+        "Autenticar-se como A, criar a tarefa e guardar o ID.",
+        "Autenticar-se como B.",
+        "Enviar a exclusão da tarefa de A com o token de B.",
+        "Autenticado como A, verificar se a tarefa ainda existe."
+      ],
+      "expected_result": "O RESULTADO NÃO ESTÁ DEFINIDO. O documento restringe explicitamente só a edição ao criador. Para a exclusão não há regra de permissão, e o caso de 'ID ... de outra tarefa' ficou 'pra detalhar depois'.",
+      "requirement_reference": "Sessão 2: 'Se mandarem um ID velho ou de outra tarefa, tem uns casos aí pra detalhar depois.' Sessão 3: 'Pra editar, fica com quem criou a tarefa.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há regra de permissão para a exclusão nem contrato de API."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não define endpoints, métodos HTTP, formatos de payload/resposta, nomes de campos nem códigos de status para nenhuma operação (cadastro, login, logout, criar/editar/excluir/consultar tarefa). Por isso nenhum caso pôde ser automatizado em Vitest sem inventar contratos.",
+    "Não está definido o mecanismo de transmissão do token (header, esquema, formato) nem seu tempo de validade.",
+    "A obrigatoriedade da descrição da tarefa foi deixada em aberto ('a gente volta depois pra fechar').",
+    "Não está definido se um título só com espaços ou um campo título ausente contam como 'vazio', nem se há tamanho máximo para título ou descrição.",
+    "Não está explícito se a regra 'título não pode vir vazio' também vale na edição.",
+    "O comportamento da edição e da exclusão com ID inexistente, já excluído ('ID velho') ou de outra tarefa foi explicitamente adiado ('pra detalhar depois').",
+    "Só a edição tem permissão definida (exclusiva do criador). Não há regra de permissão para a exclusão (o criador, o responsável ou qualquer usuário pode excluir?).",
+    "Não estão definidos os campos editáveis (só título e descrição, ou também prazo, status e responsável), nem se a edição é parcial ou completa.",
+    "Não está definido se a exclusão é física ou lógica, nem o que a consulta de uma tarefa excluída deve retornar.",
+    "Não estão definidos o estado/status inicial de uma tarefa recém-criada nem o conjunto de estados que o sistema conhece.",
+    "Não há mensagens de erro especificadas para validação, falta de autenticação ou acesso negado.",
+    "Não há regra sobre listar e consultar as próprias tarefas criadas (só a lista de atribuídas é mencionada), o que limita a verificação do estado após a criação, a edição ou a exclusão."
+  ]
+}

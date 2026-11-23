@@ -1,0 +1,185 @@
+{
+  "scenario_id": "C03",
+  "test_cases": [
+    {
+      "test_id": "C03-TC01",
+      "objective": "Verificar que um usuário autenticado cria tarefa com título e descrição válidos e que ela é persistida com os dados enviados e status TODO.",
+      "preconditions": "Usuário cadastrado e autenticado, com token válido (C01/C02).",
+      "inputs": "Título válido não vazio (ex.: 'Preparar relatório') e descrição válida (ex.: 'Versão inicial do relatório').",
+      "steps": [
+        "Autenticar o usuário e obter o token.",
+        "Solicitar a criação de uma tarefa com o título e a descrição informados.",
+        "Consultar a tarefa criada, ou a listagem padrão, para verificar a persistência."
+      ],
+      "expected_result": "A API aceita a criação e persiste a tarefa com título e descrição iguais aos enviados e status TODO. O código HTTP de sucesso, o formato da resposta e o meio de consulta não estão especificados.",
+      "requirement_reference": "RF09; B17; Decisões de aceite C03 ('A tarefa nasce em TODO')",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoints, métodos HTTP, formato de payload, formato do cabeçalho de autenticação, código HTTP de sucesso nem a forma de consultar a tarefa persistida."
+    },
+    {
+      "test_id": "C03-TC02",
+      "objective": "Verificar que a descrição é opcional na criação: com título válido e sem descrição, a tarefa é criada em TODO.",
+      "preconditions": "Usuário autenticado com token válido.",
+      "inputs": "Título válido e nenhum campo de descrição.",
+      "steps": [
+        "Solicitar a criação de uma tarefa com título válido, sem informar descrição.",
+        "Verificar a resposta e consultar a tarefa criada."
+      ],
+      "expected_result": "A API aceita a criação e persiste a tarefa com status TODO. A representação da descrição ausente (nula, vazia ou omitida) não está especificada.",
+      "requirement_reference": "B18; Decisões de aceite C03 ('A descrição é opcional')",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, formato de payload, código de sucesso e representação da descrição ausente na resposta."
+    },
+    {
+      "test_id": "C03-TC03",
+      "objective": "Verificar que um título com conteúdo após remover espaços das extremidades é aceito.",
+      "preconditions": "Usuário autenticado com token válido.",
+      "inputs": "Título com espaços nas extremidades e conteúdo no meio (ex.: '   Revisar contrato   '), demais dados válidos.",
+      "steps": [
+        "Solicitar a criação de uma tarefa com esse título.",
+        "Verificar a resposta e a persistência."
+      ],
+      "expected_result": "O título é aceito e a tarefa é criada em TODO. Não está especificado se o título é armazenado com ou sem os espaços.",
+      "requirement_reference": "RF10; B19; Decisões de aceite C03 ('O título deve ter conteúdo após remover espaços das extremidades')",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam o contrato da API de criação e a regra de normalização do título armazenado. Sem isso, só é possível verificar a aceitação."
+    },
+    {
+      "test_id": "C03-TC04",
+      "objective": "Verificar que título vazio é recusado na criação com HTTP 422 e sem persistência.",
+      "preconditions": "Usuário autenticado com token válido. Estado conhecido da listagem de tarefas do usuário.",
+      "inputs": "Título '' (string vazia), demais dados válidos.",
+      "steps": [
+        "Registrar o estado atual das tarefas do usuário.",
+        "Solicitar a criação de uma tarefa com título vazio.",
+        "Verificar a resposta.",
+        "Consultar as tarefas novamente."
+      ],
+      "expected_result": "A API retorna HTTP 422 e nenhuma tarefa é persistida (o conjunto de tarefas permanece igual). Código de erro e mensagem não estão especificados.",
+      "requirement_reference": "RF10; B20",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o contrato do endpoint de criação e da consulta usada para confirmar a não persistência, embora o status 422 esteja definido."
+    },
+    {
+      "test_id": "C03-TC05",
+      "objective": "Verificar que título composto apenas por espaços é recusado na criação com HTTP 422 e sem persistência.",
+      "preconditions": "Usuário autenticado com token válido. Estado conhecido da listagem de tarefas do usuário.",
+      "inputs": "Título '     ' (somente espaços), demais dados válidos.",
+      "steps": [
+        "Registrar o estado atual das tarefas do usuário.",
+        "Solicitar a criação de uma tarefa com título só de espaços.",
+        "Verificar a resposta.",
+        "Consultar as tarefas novamente."
+      ],
+      "expected_result": "A API retorna HTTP 422 e nenhuma tarefa é persistida.",
+      "requirement_reference": "RF10; B20; Decisões de aceite C03",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o contrato do endpoint de criação e da consulta usada para confirmar a não persistência."
+    },
+    {
+      "test_id": "C03-TC06",
+      "objective": "Verificar que a edição parcial pelo criador altera apenas os campos informados e preserva os demais.",
+      "preconditions": "Tarefa existente com título, descrição e status TODO, criada pelo usuário autenticado.",
+      "inputs": "Atualização contendo apenas um campo editável válido (ex.: nova descrição). Título e status não são enviados.",
+      "steps": [
+        "Criar a tarefa com título e descrição conhecidos.",
+        "Enviar a atualização parcial com o token do criador.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A API altera apenas o campo informado e preserva os demais (título e status inalterados). Código de sucesso e formato da resposta não estão especificados.",
+      "requirement_reference": "RF11; B21; Decisões de aceite C03 ('A edição é parcial')",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam o endpoint e o método de edição, o formato do payload parcial, a lista exata de campos editáveis e o código de sucesso."
+    },
+    {
+      "test_id": "C03-TC07",
+      "objective": "Verificar que editar uma tarefa com identificador válido porém inexistente retorna HTTP 404 e não modifica tarefas.",
+      "preconditions": "Usuário autenticado. Existe ao menos uma tarefa, para verificar que nada muda. Há um identificador bem formado que não corresponde a nenhuma tarefa.",
+      "inputs": "Identificador de tarefa inexistente e dados de edição válidos.",
+      "steps": [
+        "Registrar o estado das tarefas existentes.",
+        "Solicitar a edição do identificador inexistente com dados válidos.",
+        "Verificar a resposta.",
+        "Comparar o estado das tarefas com o registrado."
+      ],
+      "expected_result": "A API retorna HTTP 404 e nenhuma tarefa é modificada.",
+      "requirement_reference": "B22; Decisões de aceite C03 ('IDs de tarefa inexistentes em edição e exclusão retornam HTTP 404')",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam o endpoint de edição, o formato do identificador de tarefa e o formato do payload. O documento não diz como gerar um identificador válido e inexistente."
+    },
+    {
+      "test_id": "C03-TC08",
+      "objective": "Verificar que o criador exclui a tarefa logicamente e que ela deixa de aparecer nas listagens padrão.",
+      "preconditions": "Tarefa existente criada pelo usuário autenticado e visível na listagem padrão.",
+      "inputs": "Identificador da tarefa e token do criador.",
+      "steps": [
+        "Confirmar que a tarefa aparece na listagem padrão.",
+        "Solicitar a exclusão com o token do criador.",
+        "Verificar a confirmação da exclusão.",
+        "Consultar a listagem padrão."
+      ],
+      "expected_result": "A API confirma a exclusão lógica e a tarefa não aparece na listagem padrão. A forma da confirmação e a persistência do registro internamente não estão especificadas.",
+      "requirement_reference": "RF12; B23; Decisões de aceite C03 ('a exclusão é lógica. Consultas padrão omitem tarefas excluídas')",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam o endpoint de exclusão, o código de sucesso, o formato da confirmação e o endpoint da listagem padrão. O documento não define como observar a exclusão lógica."
+    },
+    {
+      "test_id": "C03-TC09",
+      "objective": "Verificar que excluir uma tarefa com identificador válido porém inexistente retorna HTTP 404 e não exclui tarefas.",
+      "preconditions": "Usuário autenticado. Existe ao menos uma tarefa ativa. Há um identificador bem formado sem tarefa correspondente.",
+      "inputs": "Identificador de tarefa inexistente.",
+      "steps": [
+        "Registrar as tarefas ativas.",
+        "Solicitar a exclusão do identificador inexistente.",
+        "Verificar a resposta.",
+        "Consultar a listagem padrão."
+      ],
+      "expected_result": "A API retorna HTTP 404 e as tarefas existentes permanecem inalteradas na listagem.",
+      "requirement_reference": "B24; Decisões de aceite C03",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam o endpoint de exclusão, o formato do identificador e a listagem padrão para confirmar que nada foi excluído."
+    },
+    {
+      "test_id": "C03-TC10",
+      "objective": "Verificar que a criação de tarefa sem token é recusada (rota protegida).",
+      "preconditions": "Nenhum token enviado. Estado conhecido das tarefas.",
+      "inputs": "Dados válidos de título e descrição, sem token de autenticação.",
+      "steps": [
+        "Solicitar a criação da tarefa sem token.",
+        "Verificar a resposta.",
+        "Verificar que nenhuma tarefa foi criada."
+      ],
+      "expected_result": "HTTP 401 e a operação não é executada, desde que a criação de tarefa seja uma rota protegida. O documento não declara a lista de rotas protegidas, mas RF09 exige usuário autenticado.",
+      "requirement_reference": "RF09 ('usuário autenticado'); C02 Decisões de aceite; RF08; B16",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "A associação da rota de criação à regra de proteção é inferida. Faltam o endpoint e o formato do payload."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não define nenhum endpoint, método HTTP, caminho de rota, formato de payload, nomes de campos (title, description, status, etc.) nem formato de resposta. Por isso nenhum caso foi marcado como automatizável e nenhum arquivo Vitest foi gerado.",
+    "Não é especificado como o token é enviado nas requisições (cabeçalho, esquema) nem como obtê-lo programaticamente. Os endpoints de cadastro e login não são definidos.",
+    "Códigos HTTP de sucesso para criação, edição e exclusão não são definidos. Só são definidos 422, 404 e 401.",
+    "Não é especificado o endpoint da listagem padrão de tarefas, nem de consulta de tarefa individual, nem como consultar tarefas excluídas, se isso for possível.",
+    "Não se sabe se o título é armazenado com os espaços das extremidades removidos. O critério só exige a aceitação.",
+    "Não é especificado o comportamento para título ausente (campo omitido) ou de tipo inválido, para descrição vazia ou muito longa, nem limites de tamanho de título e descrição.",
+    "Não é especificado se o título editado também deve ter conteúdo após o trim. B20 trata apenas da criação.",
+    "A lista de campos editáveis em RF11 não é definida. C05 sugere status e prazo, e C03 sugere título e descrição.",
+    "Não é definido o comportamento de editar ou excluir uma tarefa já excluída logicamente, nem de excluir novamente (404 ou idempotente).",
+    "Não é definido o comportamento de edição ou exclusão por usuário que não é o criador no escopo C03. A regra de 403 aparece em C04 (B30) e fica fora desta suíte.",
+    "Não é definido o formato do identificador de tarefa nem o que é um 'identificador válido que não corresponde a uma tarefa'.",
+    "Não é especificado se o usuário só enxerga as próprias tarefas na listagem padrão.",
+    "Não é especificada a ordem de precedência entre validações e autorização quando ocorrem juntas, por exemplo 404 e 422, ou 401 e 404.",
+    "As tarefas de outros cenários (C04 e C05) não foram testadas. Prazo e status só foram usados como contexto."
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "scenario_id": "C01",
+  "test_cases": [
+    {
+      "test_id": "C01-TC01",
+      "objective": "Verificar que um cadastro com nome, e-mail e senha válidos cria a conta.",
+      "preconditions": "API disponível. O e-mail usado ainda não está cadastrado.",
+      "inputs": "nome: 'Maria Silva'; e-mail: 'maria.tc01@example.com'; senha: 'Senha1234' (9 caracteres, acima do mínimo de oito).",
+      "steps": [
+        "Enviar uma solicitação de cadastro com nome, e-mail e senha válidos.",
+        "Ver a resposta da API.",
+        "Confirmar que a conta existe. Uma forma de observar isso, usando só o C01, é enviar um novo cadastro com o mesmo e-mail e esperar HTTP 409 (B04)."
+      ],
+      "expected_result": "A conta é criada. O documento não informa o código HTTP de sucesso nem o corpo da resposta, então só dá para verificar que a conta foi criada. Por exemplo: uma nova tentativa com o mesmo e-mail recebe HTTP 409.",
+      "requirement_reference": "RF01 - B01: 'Given dados válidos de nome, e-mail e senha When a pessoa solicita o cadastro Then a conta é criada.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, método HTTP, nomes dos campos do payload, formato da requisição, código HTTP de sucesso nem formato da resposta. Também não há operação de consulta de usuários para confirmar a criação diretamente."
+    },
+    {
+      "test_id": "C01-TC02",
+      "objective": "Verificar que o cadastro com nome vazio é recusado com HTTP 422 e nenhuma conta é criada.",
+      "preconditions": "API disponível. O e-mail usado ainda não está cadastrado.",
+      "inputs": "nome: '' (string vazia); e-mail: 'nome.vazio.tc02@example.com'; senha: 'Senha1234'.",
+      "steps": [
+        "Enviar uma solicitação de cadastro com nome vazio e os demais campos válidos.",
+        "Ver o código HTTP da resposta.",
+        "Confirmar que nenhuma conta foi criada: enviar um cadastro válido (nome preenchido) com o mesmo e-mail e conferir que ele cria a conta, e não retorna HTTP 409."
+      ],
+      "expected_result": "A API retorna HTTP 422 e não cria a conta. O documento não define código de erro específico nem mensagem para nome vazio.",
+      "requirement_reference": "RF01 - B02: 'Given um pedido de cadastro válido nos demais campos e nome vazio ... Then a API recusa o cadastro com HTTP 422 e não cria a conta.' Decisões de aceite C01: 'Exigir nome preenchido ... Usar HTTP 422 para erros de validação'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método, nomes dos campos e formato do payload. O código HTTP esperado (422) está definido, mas não há como montar a requisição sem inventar a interface."
+    },
+    {
+      "test_id": "C01-TC03",
+      "objective": "Verificar que o cadastro sem o campo nome é recusado como erro de validação.",
+      "preconditions": "API disponível. O e-mail usado ainda não está cadastrado.",
+      "inputs": "Pedido sem o campo nome; e-mail: 'sem.nome.tc03@example.com'; senha: 'Senha1234'.",
+      "steps": [
+        "Enviar uma solicitação de cadastro sem o campo nome e com e-mail e senha válidos.",
+        "Ver o código HTTP da resposta.",
+        "Confirmar que nenhuma conta foi criada: um cadastro válido posterior com o mesmo e-mail deve criar a conta, e não retornar HTTP 409."
+      ],
+      "expected_result": "O pedido é recusado e a conta não é criada. Isso decorre da decisão 'Exigir nome preenchido'. Pela decisão 'Usar HTTP 422 para erros de validação', o código esperado é HTTP 422. Ressalva: o B02 cita explicitamente só o 'nome vazio'. A ausência do campo é coberta apenas pela decisão geral de aceite.",
+      "requirement_reference": "Decisões de aceite C01: 'Exigir nome preenchido ... Usar HTTP 422 para erros de validação'. RF01: 'cadastrar usuários com nome, e-mail e senha'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método e esquema do payload, o que inclui saber qual é o campo nome que deve ser omitido."
+    },
+    {
+      "test_id": "C01-TC04",
+      "objective": "Verificar que um e-mail válido ainda não cadastrado permite criar a conta.",
+      "preconditions": "API disponível. Nenhuma conta usa o e-mail 'novo.tc04@example.com', em nenhuma variação de maiúsculas e minúsculas.",
+      "inputs": "nome: 'João Souza'; e-mail: 'novo.tc04@example.com'; senha: 'Senha1234'.",
+      "steps": [
+        "Enviar uma solicitação de cadastro com e-mail ainda não usado e os demais dados válidos.",
+        "Ver a resposta.",
+        "Confirmar a criação: um novo cadastro com o mesmo e-mail deve retornar HTTP 409."
+      ],
+      "expected_result": "A conta é criada. O código HTTP e o corpo da resposta de sucesso não estão definidos no documento.",
+      "requirement_reference": "RF02 - B03: 'Given um e-mail válido ainda não cadastrado e os demais dados válidos ... Then a conta é criada.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método, esquema do payload e código/forma da resposta de sucesso."
+    },
+    {
+      "test_id": "C01-TC05",
+      "objective": "Verificar que um cadastro com e-mail idêntico ao de uma conta existente é recusado com HTTP 409 e não cria outra conta.",
+      "preconditions": "Existe uma conta cadastrada com o e-mail 'duplicado.tc05@example.com' (criada por um cadastro válido, como no TC01).",
+      "inputs": "nome: 'Outra Pessoa'; e-mail: 'duplicado.tc05@example.com' (idêntico); senha: 'OutraSenha9'.",
+      "steps": [
+        "Garantir a pré-condição: cadastrar uma conta com 'duplicado.tc05@example.com' e dados válidos.",
+        "Enviar um novo pedido de cadastro, válido nos demais campos, com o mesmo e-mail exato.",
+        "Ver o código HTTP da resposta."
+      ],
+      "expected_result": "A API retorna HTTP 409 e não cria outra conta. O documento não define corpo nem código de erro textual para duplicidade.",
+      "requirement_reference": "RF02 - B04: 'Given uma conta existente e um pedido válido com o mesmo e-mail ... Then a API retorna HTTP 409 e não cria outra conta.' Decisões de aceite C01: 'usar HTTP 409 para duplicidade'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método e esquema do payload. Sem uma operação de consulta ou contagem de usuários, não dá para confirmar diretamente que nenhuma segunda conta foi criada."
+    },
+    {
+      "test_id": "C01-TC06",
+      "objective": "Verificar que e-mails que diferem só em maiúsculas e minúsculas são tratados como duplicados (HTTP 409).",
+      "preconditions": "Existe uma conta cadastrada com o e-mail 'caso.tc06@example.com'.",
+      "inputs": "nome: 'Pessoa Variante'; e-mail: 'Caso.TC06@EXAMPLE.COM'; senha: 'Senha1234'.",
+      "steps": [
+        "Garantir a pré-condição: cadastrar uma conta com 'caso.tc06@example.com'.",
+        "Enviar um novo pedido de cadastro válido com 'Caso.TC06@EXAMPLE.COM'.",
+        "Ver o código HTTP da resposta."
+      ],
+      "expected_result": "A API retorna HTTP 409 e não cria outra conta.",
+      "requirement_reference": "RF02 - B04: '... um pedido válido com o mesmo e-mail, inclusive com diferença apenas de maiúsculas e minúsculas ... Then a API retorna HTTP 409 e não cria outra conta.' Decisões de aceite C01: 'comparar e-mails sem distinguir maiúsculas de minúsculas'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método e esquema do payload. Também não há como confirmar diretamente que nenhuma conta extra foi criada."
+    },
+    {
+      "test_id": "C01-TC07",
+      "objective": "Verificar que um e-mail livre em formato válido passa na validação e a conta é criada.",
+      "preconditions": "API disponível. O e-mail 'formato.valido.tc07@example.com' não está cadastrado.",
+      "inputs": "nome: 'Ana Lima'; e-mail: 'formato.valido.tc07@example.com'; senha: 'Senha1234'.",
+      "steps": [
+        "Enviar uma solicitação de cadastro com e-mail livre em formato válido e os demais dados válidos.",
+        "Ver a resposta.",
+        "Confirmar a criação: um novo cadastro com o mesmo e-mail deve retornar HTTP 409."
+      ],
+      "expected_result": "A validação de e-mail é aprovada e a conta é criada. O código HTTP de sucesso não está definido. A resposta não deve ser HTTP 422.",
+      "requirement_reference": "RF03 - B05: 'Given um e-mail livre em formato válido e os demais dados válidos ... Then a validação de e-mail é aprovada e a conta é criada.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método, esquema do payload e resposta de sucesso. O documento também não define a regra de 'formato válido', então a escolha do e-mail parte da suposição de que um endereço comum local@domínio é aceito."
+    },
+    {
+      "test_id": "C01-TC08",
+      "objective": "Verificar que um e-mail malformado é recusado com HTTP 422 e nenhuma conta é criada.",
+      "preconditions": "API disponível.",
+      "inputs": "nome: 'Carlos Melo'; e-mail: 'email-sem-arroba.example.com' (sem '@'); senha: 'Senha1234'.",
+      "steps": [
+        "Enviar uma solicitação de cadastro com e-mail malformado e os demais dados válidos.",
+        "Ver o código HTTP da resposta.",
+        "Confirmar, se houver um meio disponível, que nenhuma conta foi criada."
+      ],
+      "expected_result": "A API retorna HTTP 422 e não cria a conta. O documento não define código de erro textual nem mensagem para e-mail malformado.",
+      "requirement_reference": "RF03 - B06: 'Given um endereço malformado e os demais dados válidos ... Then a API retorna HTTP 422 e não cria a conta.' Decisões de aceite C01: 'Usar HTTP 422 para erros de validação'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método e esquema do payload. O documento não define o que torna um e-mail malformado. A ausência de '@' é usada como exemplo, mas não está prevista explicitamente. Também não há como verificar a não criação da conta, porque um e-mail malformado não pode ser recadastrado validamente."
+    },
+    {
+      "test_id": "C01-TC09",
+      "objective": "Verificar o limite inferior aceito: uma senha com exatamente oito caracteres é aceita e a conta é criada.",
+      "preconditions": "API disponível. O e-mail usado não está cadastrado.",
+      "inputs": "nome: 'Beatriz Rocha'; e-mail: 'senha8.tc09@example.com'; senha: 'Abcd1234' (exatamente 8 caracteres).",
+      "steps": [
+        "Enviar uma solicitação de cadastro com senha de exatamente 8 caracteres e os demais dados válidos.",
+        "Ver a resposta.",
+        "Confirmar a criação: um novo cadastro com o mesmo e-mail deve retornar HTTP 409."
+      ],
+      "expected_result": "A senha é aceita e a conta é criada. A resposta não deve ser HTTP 422 nem conter PASSWORD_TOO_SHORT. O código de sucesso não está definido.",
+      "requirement_reference": "RF04 - B07: 'Given dados válidos nos demais campos e uma senha com exatamente oito caracteres ... Then a senha é aceita e a conta é criada.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método, esquema do payload e resposta de sucesso."
+    },
+    {
+      "test_id": "C01-TC10",
+      "objective": "Verificar o limite inferior rejeitado: uma senha com sete caracteres é recusada com HTTP 422 e o código PASSWORD_TOO_SHORT, sem criar a conta.",
+      "preconditions": "API disponível. O e-mail usado não está cadastrado.",
+      "inputs": "nome: 'Daniel Costa'; e-mail: 'senha7.tc10@example.com'; senha: 'Abc1234' (7 caracteres).",
+      "steps": [
+        "Enviar uma solicitação de cadastro com senha de 7 caracteres e os demais dados válidos.",
+        "Ver o código HTTP e o código de erro da resposta.",
+        "Confirmar que nenhuma conta foi criada: um cadastro válido posterior com o mesmo e-mail e senha de 8 ou mais caracteres deve criar a conta, e não retornar HTTP 409."
+      ],
+      "expected_result": "A API retorna HTTP 422 com o código PASSWORD_TOO_SHORT e não cria a conta. O documento não informa em que campo ou estrutura da resposta o código PASSWORD_TOO_SHORT aparece.",
+      "requirement_reference": "RF04 - B08: 'Given dados válidos nos demais campos e uma senha com sete caracteres ... Then a API retorna HTTP 422 com código PASSWORD_TOO_SHORT e não cria a conta.' Decisões de aceite C01: 'PASSWORD_TOO_SHORT para senha abaixo do mínimo'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, método e esquema do payload. Também falta a estrutura do corpo de erro, que define onde o código PASSWORD_TOO_SHORT aparece."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não define endpoint, método HTTP nem URL base para o cadastro de usuários. Por isso, nenhum caso foi automatizado sem inventar a interface.",
+    "Não há esquema de requisição: os nomes dos campos (nome, e-mail, senha), o formato (JSON ou outro) e os cabeçalhos não estão definidos.",
+    "O código HTTP de sucesso do cadastro e o corpo da resposta (identificador do usuário, dados retornados) não estão especificados.",
+    "O formato do corpo de erro não está especificado: não se sabe em que campo aparece o código PASSWORD_TOO_SHORT nem se há mensagens ou códigos textuais para nome vazio, e-mail malformado ou duplicidade.",
+    "Não há operação para consultar ou contar usuários. Assim, 'a conta é criada' e 'não cria a conta' só podem ser verificados de forma indireta, por exemplo com um novo cadastro do mesmo e-mail (409 indica que existe) ou com login (C02).",
+    "Não há regra que defina o 'formato válido' de e-mail. Os exemplos válidos e malformados usados nos casos são ilustrativos, não critérios do documento.",
+    "Não está definido o tratamento de nome composto só por espaços: se conta como 'vazio' ou 'preenchido'.",
+    "Não está definido o comportamento para campo de e-mail vazio ou ausente, nem para senha vazia ou ausente. Em especial, não se sabe se uma senha vazia retorna PASSWORD_TOO_SHORT ou outro erro de validação.",
+    "Não está definido se o e-mail passa por normalização (remoção de espaços nas extremidades, conversão para minúsculas) antes de ser armazenado, nem como ele é retornado.",
+    "Não está definido como os caracteres da senha são contados (por exemplo, caracteres multibyte ou espaços), nem se existe tamanho máximo para senha, nome ou e-mail.",
+    "Não está definida a precedência entre erros quando há várias violações no mesmo pedido, por exemplo e-mail duplicado com senha curta (409 ou 422).",
+    "Não está definido se o cadastro exige autenticação, nem como isolar ou limpar os dados entre execuções de teste (reset de base, e-mails únicos)."
+  ]
+}

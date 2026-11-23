@@ -1,0 +1,188 @@
+{
+  "scenario_id": "C01",
+  "test_cases": [
+    {
+      "test_id": "C01-TC01",
+      "objective": "Verificar que o sistema cadastra um usuário quando nome, e-mail e senha são informados e atendem às regras do cenário.",
+      "preconditions": "Nenhum usuário cadastrado com o e-mail usado no teste.",
+      "inputs": "nome: 'Maria Teste'; e-mail: 'maria.tc01@exemplo.com' (e-mail único e sem dúvida razoável de validade); senha: 'SenhaVal1' (9 caracteres)",
+      "steps": [
+        "Enviar uma solicitação de cadastro com nome, e-mail e senha informados.",
+        "Observar o resultado da operação."
+      ],
+      "expected_result": "O usuário é cadastrado (RF01). A forma de confirmação (mensagem, código de status, corpo de resposta, identificador gerado) não está especificada no documento.",
+      "requirement_reference": "RF01 - 'O sistema deve cadastrar usuários com nome, e-mail e senha.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define interface de cadastro (endpoint, método, formato do payload, nomes de campos) nem o resultado observável de sucesso (status, corpo da resposta). Automatizar exigiria inventar esse contrato."
+    },
+    {
+      "test_id": "C01-TC02",
+      "objective": "Verificar o limite inferior aceito da senha: senha com exatamente oito caracteres deve ser aceita.",
+      "preconditions": "Nenhum usuário cadastrado com o e-mail usado no teste.",
+      "inputs": "nome: 'Joao Limite'; e-mail: 'joao.tc02@exemplo.com'; senha: 'Abcd1234' (exatamente 8 caracteres)",
+      "steps": [
+        "Enviar uma solicitação de cadastro com a senha de 8 caracteres.",
+        "Observar o resultado da operação."
+      ],
+      "expected_result": "O cadastro é realizado, pois a senha tem 'pelo menos oito caracteres' (RF04) e os demais dados são válidos (RF01). Forma de confirmação não especificada.",
+      "requirement_reference": "RF04 - 'O sistema deve exigir senha com pelo menos oito caracteres no cadastro.'; RF01",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Ausência de contrato de API (endpoint, payload, resposta de sucesso). O documento também não define o que conta como 'caractere' (ex.: espaços, caracteres multibyte)."
+    },
+    {
+      "test_id": "C01-TC03",
+      "objective": "Verificar que o cadastro é recusado quando a senha tem sete caracteres (imediatamente abaixo do mínimo).",
+      "preconditions": "Nenhum usuário cadastrado com o e-mail usado no teste.",
+      "inputs": "nome: 'Ana Curta'; e-mail: 'ana.tc03@exemplo.com'; senha: 'Abc1234' (7 caracteres)",
+      "steps": [
+        "Enviar uma solicitação de cadastro com a senha de 7 caracteres.",
+        "Observar o resultado da operação."
+      ],
+      "expected_result": "O cadastro é recusado e o usuário não é criado (RF04). Mensagem de erro, código de status e formato da resposta de erro não estão especificados.",
+      "requirement_reference": "RF04 - 'O sistema deve exigir senha com pelo menos oito caracteres no cadastro.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define interface de cadastro nem a forma de sinalizar rejeição (status, mensagem, código de erro)."
+    },
+    {
+      "test_id": "C01-TC04",
+      "objective": "Verificar que o cadastro é recusado quando a senha não é informada (vazia).",
+      "preconditions": "Nenhum usuário cadastrado com o e-mail usado no teste.",
+      "inputs": "nome: 'Pedro Vazio'; e-mail: 'pedro.tc04@exemplo.com'; senha: '' (0 caracteres)",
+      "steps": [
+        "Enviar uma solicitação de cadastro com senha vazia.",
+        "Observar o resultado da operação."
+      ],
+      "expected_result": "O cadastro é recusado, pois uma senha vazia não possui pelo menos oito caracteres (RF04). Forma de sinalização do erro não especificada. O comportamento para o campo totalmente ausente (em vez de vazio) depende de um formato de requisição não definido.",
+      "requirement_reference": "RF04; RF01 - 'cadastrar usuários com nome, e-mail e senha'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Ausência de contrato de API e de definição da resposta de erro."
+    },
+    {
+      "test_id": "C01-TC05",
+      "objective": "Verificar que o cadastro é recusado quando o e-mail já está em uso por outro usuário.",
+      "preconditions": "Existe um usuário previamente cadastrado com o e-mail 'duplicado.tc05@exemplo.com' (criado, por exemplo, via um cadastro bem-sucedido conforme C01-TC01).",
+      "inputs": "Primeiro cadastro: nome 'Usuario Original', e-mail 'duplicado.tc05@exemplo.com', senha 'SenhaOrig1'. Segundo cadastro: nome 'Usuario Novo', e-mail 'duplicado.tc05@exemplo.com', senha 'SenhaNova1'.",
+      "steps": [
+        "Garantir o cadastro do primeiro usuário com o e-mail 'duplicado.tc05@exemplo.com'.",
+        "Enviar uma nova solicitação de cadastro com o mesmo e-mail e outros dados válidos.",
+        "Observar o resultado da segunda operação."
+      ],
+      "expected_result": "O segundo cadastro é recusado e nenhum novo usuário é criado com esse e-mail (RF02). Mensagem/código de erro não especificados. O documento não especifica se o primeiro usuário pode ser afetado, mas a recusa implica que o cadastro novo não ocorre.",
+      "requirement_reference": "RF02 - 'O sistema deve impedir o cadastro quando o e-mail já estiver em uso.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Ausência de contrato de API para cadastro e de forma de sinalização de rejeição; também não há meio especificado para consultar usuários existentes e confirmar que nenhum registro duplicado foi criado."
+    },
+    {
+      "test_id": "C01-TC06",
+      "objective": "Investigar se a verificação de duplicidade considera e-mails que diferem apenas em maiúsculas/minúsculas.",
+      "preconditions": "Existe um usuário cadastrado com o e-mail 'caso.tc06@exemplo.com'.",
+      "inputs": "nome: 'Usuario Caixa'; e-mail: 'CASO.TC06@EXEMPLO.COM'; senha: 'SenhaCaixa1'",
+      "steps": [
+        "Garantir o cadastro prévio com 'caso.tc06@exemplo.com'.",
+        "Enviar solicitação de cadastro com 'CASO.TC06@EXEMPLO.COM'.",
+        "Observar o resultado."
+      ],
+      "expected_result": "Resultado esperado NÃO DETERMINADO pelo documento: RF02 não define se e-mails que diferem apenas em caixa são considerados 'o mesmo e-mail em uso'. O teste serve para registrar o comportamento observado e levantar a questão com os responsáveis pelos requisitos.",
+      "requirement_reference": "RF02 - 'impedir o cadastro quando o e-mail já estiver em uso' (critério de igualdade não definido)",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Resultado esperado indeterminado e ausência de contrato de API."
+    },
+    {
+      "test_id": "C01-TC07",
+      "objective": "Verificar que o cadastro é recusado quando o e-mail informado não tem formato de endereço de e-mail.",
+      "preconditions": "Nenhuma.",
+      "inputs": "nome: 'Carlos Formato'; e-mail: 'carlos-tc07-sem-arroba' (texto sem '@' e sem domínio); senha: 'SenhaForm1'",
+      "steps": [
+        "Enviar solicitação de cadastro com o e-mail 'carlos-tc07-sem-arroba'.",
+        "Observar o resultado."
+      ],
+      "expected_result": "O cadastro deve ser recusado se 'carlos-tc07-sem-arroba' for considerado formato inválido (RF03). Observação: o documento não define as regras de formato válido; a classificação desta entrada como inválida é a interpretação mais restrita possível do termo 'endereço de e-mail', mas não está explicitada. Mensagem/código de erro não especificados.",
+      "requirement_reference": "RF03 - 'O sistema deve exigir um endereço de e-mail em formato válido no cadastro.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Critério de formato válido não definido; ausência de contrato de API e de forma de sinalização de rejeição."
+    },
+    {
+      "test_id": "C01-TC08",
+      "objective": "Verificar que o cadastro é recusado quando o e-mail não é informado (vazio).",
+      "preconditions": "Nenhuma.",
+      "inputs": "nome: 'Lucia SemEmail'; e-mail: '' (vazio); senha: 'SenhaVaz1'",
+      "steps": [
+        "Enviar solicitação de cadastro com e-mail vazio.",
+        "Observar o resultado."
+      ],
+      "expected_result": "O cadastro é recusado, pois RF03 exige um endereço de e-mail em formato válido e um valor vazio não é um endereço de e-mail. Forma de sinalização do erro não especificada.",
+      "requirement_reference": "RF03; RF01",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Ausência de contrato de API e de definição da resposta de erro."
+    },
+    {
+      "test_id": "C01-TC09",
+      "objective": "Investigar o comportamento quando o nome não é informado.",
+      "preconditions": "Nenhum usuário cadastrado com o e-mail usado no teste.",
+      "inputs": "nome: '' (vazio); e-mail: 'semnome.tc09@exemplo.com'; senha: 'SenhaNome1'",
+      "steps": [
+        "Enviar solicitação de cadastro com nome vazio e demais dados válidos.",
+        "Observar o resultado."
+      ],
+      "expected_result": "Resultado esperado NÃO DETERMINADO: RF01 indica que o cadastro é feito 'com nome, e-mail e senha', mas não há requisito explícito de validação/obrigatoriedade do nome (diferentemente de e-mail e senha, que têm RF03 e RF04). O comportamento deve ser registrado e confirmado com os responsáveis.",
+      "requirement_reference": "RF01 - 'O sistema deve cadastrar usuários com nome, e-mail e senha.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Resultado esperado indeterminado; ausência de contrato de API."
+    },
+    {
+      "test_id": "C01-TC10",
+      "objective": "Verificar que um cadastro recusado por senha curta não ocupa o e-mail, permitindo cadastro posterior válido com o mesmo e-mail.",
+      "preconditions": "Nenhum usuário cadastrado com o e-mail 'reuso.tc10@exemplo.com'.",
+      "inputs": "Tentativa 1: nome 'Rita Reuso', e-mail 'reuso.tc10@exemplo.com', senha 'Curta12' (7 caracteres). Tentativa 2: nome 'Rita Reuso', e-mail 'reuso.tc10@exemplo.com', senha 'Longa1234' (9 caracteres).",
+      "steps": [
+        "Enviar a tentativa 1 (senha com 7 caracteres) e confirmar a recusa.",
+        "Enviar a tentativa 2 com o mesmo e-mail e senha válida.",
+        "Observar o resultado da tentativa 2."
+      ],
+      "expected_result": "Tentativa 1 é recusada (RF04), portanto nenhum usuário é cadastrado e o e-mail não fica 'em uso'. Tentativa 2 é aceita e o usuário é cadastrado (RF01), sem ser bloqueada por RF02. Formas de sinalização não especificadas.",
+      "requirement_reference": "RF01; RF02; RF04",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Ausência de contrato de API e de forma observável de sucesso/rejeição."
+    },
+    {
+      "test_id": "C01-TC11",
+      "objective": "Verificar que o cadastro é recusado quando e-mail e senha violam simultaneamente as regras.",
+      "preconditions": "Nenhuma.",
+      "inputs": "nome: 'Duplo Erro'; e-mail: 'duplo-tc11-sem-arroba'; senha: 'abc' (3 caracteres)",
+      "steps": [
+        "Enviar solicitação de cadastro com e-mail sem formato de endereço e senha de 3 caracteres.",
+        "Observar o resultado."
+      ],
+      "expected_result": "O cadastro é recusado (pelo menos RF04 é violado de forma inequívoca; RF03 sob a ressalva de C01-TC07). O documento não define se todos os erros devem ser reportados juntos, nem prioridade entre validações, nem mensagens.",
+      "requirement_reference": "RF03; RF04",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Ausência de contrato de API e de definição do formato/conteúdo do erro."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não define nenhum contrato de interface para o cadastro (URL base, endpoint, método HTTP, formato do payload, nomes dos campos, cabeçalhos). Por isso nenhum caso foi automatizado: escrever testes Vitest exigiria inventar esse contrato.",
+    "Não há definição do resultado observável de um cadastro bem-sucedido (código de status, corpo da resposta, identificador do usuário, dados retornados, se a senha é retornada ou não).",
+    "Não há definição de como uma rejeição é sinalizada (código de status, mensagem, código de erro, estrutura do erro) para senha curta, e-mail inválido ou e-mail duplicado.",
+    "RF03 não define o que é um 'formato válido' de e-mail (caracteres permitidos, exigência de domínio/TLD, comprimento máximo, espaços nas extremidades).",
+    "RF02 não define o critério de igualdade de e-mails (diferença de maiúsculas/minúsculas, espaços nas extremidades, normalização).",
+    "RF04 só define o mínimo de 8 caracteres; não define máximo, composição (letras, números, símbolos), tratamento de espaços nem como os caracteres são contados (ex.: caracteres multibyte).",
+    "RF01 cita o nome como dado do cadastro, mas não há regra de obrigatoriedade, comprimento mínimo/máximo ou formato do nome.",
+    "Não está definido o comportamento quando um campo está ausente da requisição em vez de vazio, nem quando há campos extras.",
+    "Não há meio especificado para consultar usuários cadastrados e verificar de forma independente que um registro foi criado ou não. A única verificação indireta possível seria via login (C02/RF05), que também não tem contrato definido.",
+    "Não está especificado se o cadastro exige autenticação prévia ou se é uma operação pública.",
+    "Não está definida a ordem/prioridade das validações nem se múltiplos erros são reportados simultaneamente.",
+    "Não há informações sobre o ambiente de teste (como isolar/limpar dados entre execuções ou gerar e-mails únicos)."
+  ]
+}

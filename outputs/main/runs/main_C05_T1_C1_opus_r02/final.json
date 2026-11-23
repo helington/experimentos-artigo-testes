@@ -1,0 +1,210 @@
+{
+  "scenario_id": "C05",
+  "test_cases": [
+    {
+      "test_id": "C05-TC01",
+      "objective": "Verificar que é possível definir um vencimento futuro ao criar uma tarefa.",
+      "preconditions": "Usuário cadastrado e autenticado (token obtido no login com e-mail e senha válidos).",
+      "inputs": "Título não vazio (ex.: 'Preparar relatório'); descrição qualquer; vencimento em data/hora claramente futura (ex.: data atual + 7 dias).",
+      "steps": [
+        "Autenticar-se e obter o token.",
+        "Enviar requisição autenticada de criação de tarefa com título e vencimento futuro.",
+        "Consultar a tarefa criada."
+      ],
+      "expected_result": "A tarefa é criada e o vencimento informado fica registrado nela. Código de resposta, formato do campo e representação da data não estão definidos no documento.",
+      "requirement_reference": "Sessão 3 - Carlos André Melo: \"E, na tarefa, eu quero conseguir botar um vencimento.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint de criação de tarefa, nome do campo de vencimento, formato de data/hora, fuso horário nem formato da resposta."
+    },
+    {
+      "test_id": "C05-TC02",
+      "objective": "Verificar que a criação de tarefa com vencimento no passado é recusada.",
+      "preconditions": "Usuário cadastrado e autenticado.",
+      "inputs": "Título não vazio; vencimento claramente passado (ex.: data atual - 1 dia).",
+      "steps": [
+        "Autenticar-se e obter o token.",
+        "Enviar requisição autenticada de criação de tarefa com vencimento passado.",
+        "Verificar a resposta e, se possível, listar as tarefas do usuário."
+      ],
+      "expected_result": "A operação é recusada (a tarefa não deve nascer vencida). Código de erro, mensagem e formato da resposta não estão definidos no documento.",
+      "requirement_reference": "Sessão 3 - Carlos André Melo: \"Se já passou, tem que recusar, senão dá pra nascer vencida sem querer.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Ausência de endpoint, nome/formato do campo de vencimento e de contrato de erro (status HTTP, mensagem)."
+    },
+    {
+      "test_id": "C05-TC03",
+      "objective": "Verificar que o criador pode alterar o vencimento de uma tarefa existente para uma data futura.",
+      "preconditions": "Usuário autenticado que criou uma tarefa existente (com ou sem vencimento).",
+      "inputs": "ID da tarefa existente; novo vencimento futuro (ex.: data atual + 10 dias).",
+      "steps": [
+        "Autenticar-se como criador da tarefa.",
+        "Enviar requisição autenticada de edição alterando o vencimento para a data futura.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A alteração é aceita e a tarefa passa a exibir o novo vencimento. Código e formato de resposta não definidos.",
+      "requirement_reference": "Sessão 3 - Matheus Antonio: \"Isso vale quando a pessoa muda o prazo também.\"; \"Pra editar, fica com quem criou a tarefa.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há endpoint/método de edição, formato de payload nem formato de data especificados."
+    },
+    {
+      "test_id": "C05-TC04",
+      "objective": "Verificar que a alteração do vencimento para uma data passada é recusada.",
+      "preconditions": "Usuário autenticado que criou uma tarefa existente com vencimento futuro.",
+      "inputs": "ID da tarefa; novo vencimento passado (ex.: data atual - 1 dia).",
+      "steps": [
+        "Autenticar-se como criador da tarefa.",
+        "Enviar requisição autenticada de edição com vencimento passado.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A alteração é recusada. O documento não especifica código/mensagem de erro; também não declara explicitamente que o vencimento anterior deve permanecer inalterado (presumível por ser recusa, mas não afirmado).",
+      "requirement_reference": "Sessão 3 - Carlos André Melo: \"Se já passou, tem que recusar\"; Matheus Antonio: \"Isso vale quando a pessoa muda o prazo também.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Ausência de endpoint de edição, campo de vencimento, formato de data e contrato de erro."
+    },
+    {
+      "test_id": "C05-TC05",
+      "objective": "Explorar o comportamento quando o vencimento informado coincide com o instante atual (fronteira).",
+      "preconditions": "Usuário autenticado; possibilidade de controlar ou conhecer com precisão o relógio do servidor.",
+      "inputs": "Vencimento igual ao instante corrente do servidor (na criação e na alteração).",
+      "steps": [
+        "Autenticar-se.",
+        "Criar (ou editar) tarefa com vencimento igual ao instante atual do servidor.",
+        "Observar se a operação é aceita ou recusada."
+      ],
+      "expected_result": "NÃO DETERMINADO: o documento deixa explicitamente em aberto a comparação no mesmo instante. Caso apenas de registro/observação até a regra ser fechada.",
+      "requirement_reference": "Sessão 3 - Matheus Antonio: \"O detalhe de comparar no mesmo instante a gente fecha depois.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Regra de fronteira indefinida; além disso, não há contrato de API, granularidade temporal nem mecanismo de controle do relógio do servidor."
+    },
+    {
+      "test_id": "C05-TC06",
+      "objective": "Verificar que o status da tarefa pode ser alterado quando o trabalho é iniciado.",
+      "preconditions": "Usuário autenticado com permissão para alterar o status (não definido quem: criador e/ou responsável); tarefa existente em estado inicial.",
+      "inputs": "ID da tarefa; valor de status correspondente a 'trabalho iniciado' (nome do estado não definido no documento).",
+      "steps": [
+        "Autenticar-se.",
+        "Enviar requisição de mudança de status indicando início do trabalho.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "O status da tarefa passa ao estado que representa trabalho iniciado. Nome do estado, estado inicial e formato de resposta não estão definidos.",
+      "requirement_reference": "Sessão 3 - Carlos André Melo: \"E o status tem que mudar quando começar ou terminar o trabalho.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Os estados conhecidos pelo sistema não são enumerados; não há endpoint/campo de status nem definição de quem pode alterá-lo."
+    },
+    {
+      "test_id": "C05-TC07",
+      "objective": "Verificar que o status da tarefa pode ser alterado para concluída quando o trabalho termina.",
+      "preconditions": "Usuário autenticado com permissão para alterar status; tarefa existente (por exemplo, já iniciada).",
+      "inputs": "ID da tarefa; valor de status correspondente a 'concluída' (nome exato não definido).",
+      "steps": [
+        "Autenticar-se.",
+        "Enviar requisição de mudança de status indicando término do trabalho.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "O status da tarefa passa ao estado de concluída. Nome do estado e formato da resposta não definidos; não está definido se é obrigatório passar por 'iniciada' antes de 'concluída'.",
+      "requirement_reference": "Sessão 3 - Carlos André Melo: \"E o status tem que mudar quando começar ou terminar o trabalho.\"; Matheus Antonio: \"se ainda não foi concluída\".",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Estados e transições não enumerados; ausência de contrato de API para status."
+    },
+    {
+      "test_id": "C05-TC08",
+      "objective": "Verificar que um status fora dos estados conhecidos pelo sistema é recusado.",
+      "preconditions": "Usuário autenticado com permissão para alterar status; tarefa existente.",
+      "inputs": "ID da tarefa; valor de status inexistente (ex.: 'STATUS_INEXISTENTE_XYZ').",
+      "steps": [
+        "Autenticar-se.",
+        "Enviar requisição de mudança de status com valor desconhecido.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A alteração é recusada, pois o status deve seguir os estados que o sistema conhece. Código/mensagem de erro não definidos; manutenção do status anterior não declarada explicitamente.",
+      "requirement_reference": "Sessão 3 - Carlos André Melo: \"Mas seguindo os estados que o sistema conhece.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Sem lista de estados válidos não é possível garantir que o valor escolhido seja inválido; sem endpoint, campo e contrato de erro."
+    },
+    {
+      "test_id": "C05-TC09",
+      "objective": "Verificar que tarefa com prazo vencido e não concluída é identificada como atrasada.",
+      "preconditions": "Usuário autenticado; tarefa não concluída cujo vencimento já passou (obtida criando com vencimento próximo e aguardando sua passagem, ou por controle de relógio do ambiente, já que vencimento passado é recusado na criação/edição).",
+      "inputs": "Tarefa com vencimento curto no futuro (ex.: agora + alguns segundos/minutos) e status diferente de concluída.",
+      "steps": [
+        "Criar tarefa com vencimento próximo no futuro.",
+        "Aguardar a passagem do vencimento (ou avançar o relógio do ambiente).",
+        "Consultar a tarefa/visão onde o atraso é exibido."
+      ],
+      "expected_result": "A tarefa é apresentada como atrasada (prazo passou e não foi concluída). A forma de exposição do atraso (campo, filtro, listagem) não está definida.",
+      "requirement_reference": "Sessão 3 - Matheus Antonio: \"Pra ver o atraso, a gente olha se o prazo passou e se ainda não foi concluída.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não se define como o atraso é exposto na API, nem a granularidade de data/hora, nem mecanismo para obter tarefa com prazo passado sem violar a validação."
+    },
+    {
+      "test_id": "C05-TC10",
+      "objective": "Verificar que tarefa concluída com prazo passado não aparece como atrasada (incluindo tarefa que estava atrasada e foi concluída).",
+      "preconditions": "Usuário autenticado; tarefa com vencimento já passado e atualmente identificada como atrasada (conforme C05-TC09).",
+      "inputs": "ID da tarefa atrasada; status de concluída.",
+      "steps": [
+        "Confirmar que a tarefa aparece como atrasada.",
+        "Alterar o status da tarefa para concluída.",
+        "Consultar novamente a indicação de atraso."
+      ],
+      "expected_result": "Após a conclusão, a tarefa não aparece mais como atrasada, mesmo com data de vencimento antiga.",
+      "requirement_reference": "Sessão 3 - Matheus Antonio: \"Se terminou, eu não quero que continue aparecendo como atrasada só porque tem uma data antiga.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Ausência de contrato para status e para exposição do atraso; dependência de controle temporal não especificado."
+    },
+    {
+      "test_id": "C05-TC11",
+      "objective": "Verificar que tarefa não concluída com prazo ainda futuro não é identificada como atrasada.",
+      "preconditions": "Usuário autenticado; tarefa não concluída com vencimento futuro.",
+      "inputs": "Tarefa com vencimento em data atual + 7 dias, status diferente de concluída.",
+      "steps": [
+        "Criar a tarefa com vencimento futuro.",
+        "Consultar a indicação de atraso."
+      ],
+      "expected_result": "A tarefa não aparece como atrasada, pois o prazo não passou.",
+      "requirement_reference": "Sessão 3 - Matheus Antonio: \"Pra ver o atraso, a gente olha se o prazo passou e se ainda não foi concluída.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há definição de como o atraso é exposto (campo/endpoint) nem contrato de criação."
+    },
+    {
+      "test_id": "C05-TC12",
+      "objective": "Explorar a indicação de atraso para tarefa sem vencimento definido.",
+      "preconditions": "Usuário autenticado; tarefa criada sem vencimento (se o sistema permitir).",
+      "inputs": "Tarefa sem vencimento e não concluída.",
+      "steps": [
+        "Criar tarefa sem informar vencimento.",
+        "Consultar a indicação de atraso."
+      ],
+      "expected_result": "NÃO DETERMINADO: o documento não diz se o vencimento é obrigatório nem como tratar atraso de tarefa sem prazo.",
+      "requirement_reference": "Sessão 3 - Carlos André Melo: \"eu quero conseguir botar um vencimento\"; Matheus Antonio: \"a gente olha se o prazo passou\".",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Obrigatoriedade do vencimento e comportamento esperado indefinidos; sem contrato de API."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "Não há endpoints, métodos HTTP, formatos de payload, nomes de campos (vencimento, status, atraso) nem formatos de resposta especificados; nenhum caso pôde ser automatizado sem inventar contrato.",
+    "Formato de data/hora do vencimento, fuso horário e granularidade (data ou data+hora) não definidos.",
+    "Comparação do vencimento com o instante atual (igualdade) explicitamente deixada em aberto ('a gente fecha depois').",
+    "Códigos HTTP, mensagens e estrutura de erro para vencimento passado ou status inválido não definidos.",
+    "Não está declarado se, após recusa da alteração de prazo/status, o valor anterior permanece inalterado.",
+    "Os estados de status conhecidos pelo sistema não são enumerados (nomes, estado inicial na criação).",
+    "Transições de status permitidas não definidas (ex.: pular de inicial para concluída, reabrir tarefa concluída, voltar de iniciada).",
+    "Não está definido quem pode alterar o status (apenas o criador, por ser edição, ou também o responsável) nem se a alteração de prazo pelo responsável é proibida explicitamente.",
+    "Não está definido como o atraso é exposto (campo calculado, filtro, listagem específica) nem se é calculado no servidor.",
+    "Não há mecanismo definido para obter uma tarefa com prazo vencido para teste (criação/edição com data passada são recusadas); exige espera real ou controle de relógio não especificado.",
+    "Obrigatoriedade do vencimento na criação e tratamento de atraso para tarefa sem vencimento não definidos.",
+    "Não está definido se o vencimento pode ser removido após definido."
+  ]
+}
