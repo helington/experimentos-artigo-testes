@@ -1,0 +1,157 @@
+{
+  "scenario_id": "C01",
+  "test_cases": [
+    {
+      "test_id": "C01-TC01",
+      "objective": "Verificar que um cadastro com nome, e-mail em formato válido ainda não usado e senha com mais de oito caracteres é aceito e cria a conta.",
+      "preconditions": "Nenhuma conta cadastrada com o e-mail usado no teste.",
+      "inputs": "nome: 'Ana Souza'; e-mail: 'ana.souza.tc01@exemplo.com'; senha: 'SenhaValida123' (14 caracteres).",
+      "steps": [
+        "Enviar uma solicitação de cadastro com nome, e-mail e senha informados.",
+        "Observar a resposta do sistema.",
+        "(Opcional, depende do C02) Fazer login com o mesmo e-mail e a mesma senha para confirmar que a conta existe."
+      ],
+      "expected_result": "O cadastro é aceito e a conta é criada. Se a verificação opcional for feita, o login com essas credenciais devolve um token, conforme a Sessão 2. O documento não define o formato da resposta de sucesso: código de status, corpo, identificador gerado ou mensagem.",
+      "requirement_reference": "Sessão 1: 'Nome, e-mail e senha. O e-mail tem que ter formato de e-mail mesmo.' / 'Pelo menos oito.' Sessão 2: 'eu entro com o e-mail e a senha da conta? ... Se baterem, devolve um token'.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não especifica endpoint, método HTTP, nomes dos campos do payload nem formato ou código da resposta de sucesso. O login usado na confirmação também não tem rota nem formato de token definidos."
+    },
+    {
+      "test_id": "C01-TC02",
+      "objective": "Verificar o valor-limite inferior da senha: uma senha com exatamente oito caracteres deve ser aceita.",
+      "preconditions": "Nenhuma conta cadastrada com o e-mail usado no teste.",
+      "inputs": "nome: 'Bruno Lima'; e-mail: 'bruno.lima.tc02@exemplo.com'; senha: 'abcd1234' (exatamente 8 caracteres).",
+      "steps": [
+        "Enviar uma solicitação de cadastro com os dados informados.",
+        "Observar a resposta do sistema."
+      ],
+      "expected_result": "O cadastro é aceito, porque 8 caracteres atende 'pelo menos oito'. O formato da resposta de sucesso não está definido no documento.",
+      "requirement_reference": "Sessão 1: 'E senha tem mínimo ou vai como vier?' — 'Pelo menos oito.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint, método, nomes dos campos e formato da resposta não estão especificados no documento."
+    },
+    {
+      "test_id": "C01-TC03",
+      "objective": "Verificar que uma senha com sete caracteres, um a menos que o mínimo, é recusada.",
+      "preconditions": "Nenhuma conta cadastrada com o e-mail usado no teste.",
+      "inputs": "nome: 'Carla Dias'; e-mail: 'carla.dias.tc03@exemplo.com'; senha: 'abc1234' (7 caracteres).",
+      "steps": [
+        "Enviar uma solicitação de cadastro com os dados informados.",
+        "Observar a resposta do sistema.",
+        "(Opcional, depende do C02) Tentar login com o mesmo e-mail e senha para confirmar que a conta não foi criada."
+      ],
+      "expected_result": "O cadastro é recusado e nenhuma conta é criada. O documento não define código de erro, mensagem nem formato da resposta de rejeição.",
+      "requirement_reference": "Sessão 1: 'Pelo menos oito. Eu deixaria isso claro porque, sem um mínimo, cada tela pode acabar fazendo de um jeito.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o contrato da API (endpoint, payload, código ou corpo de erro). Sem isso não dá para fazer uma asserção objetiva de rejeição."
+    },
+    {
+      "test_id": "C01-TC04",
+      "objective": "Verificar que um e-mail sem formato de e-mail é recusado.",
+      "preconditions": "Nenhuma.",
+      "inputs": "nome: 'Diego Alves'; e-mail: 'diego.alves.sem.arroba' (sem '@' nem domínio); senha: 'SenhaValida123'.",
+      "steps": [
+        "Enviar uma solicitação de cadastro com os dados informados.",
+        "Observar a resposta do sistema."
+      ],
+      "expected_result": "O cadastro é recusado porque o e-mail não tem formato de e-mail. O documento não define código de erro, mensagem nem regra exata de validação do formato. O valor escolhido é inválido em qualquer interpretação razoável.",
+      "requirement_reference": "Sessão 1: 'O e-mail tem que ter formato de e-mail mesmo.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o contrato da API e o formato da resposta de erro. O critério exato de 'formato de e-mail' também não está definido."
+    },
+    {
+      "test_id": "C01-TC05",
+      "objective": "Verificar que o cadastro é recusado quando já existe uma conta com o mesmo e-mail.",
+      "preconditions": "Existe uma conta já cadastrada com o e-mail 'eva.rocha.tc05@exemplo.com' (por exemplo, criada antes no próprio teste com nome 'Eva Rocha' e senha 'SenhaOriginal1').",
+      "inputs": "Segundo cadastro com nome: 'Eva Rocha Segunda'; e-mail: 'eva.rocha.tc05@exemplo.com'; senha: 'OutraSenha99'.",
+      "steps": [
+        "Garantir que a primeira conta existe (cadastro prévio bem-sucedido).",
+        "Enviar uma segunda solicitação de cadastro com o mesmo e-mail e dados diferentes.",
+        "Observar a resposta do sistema."
+      ],
+      "expected_result": "O segundo cadastro é barrado. O documento não define código de erro nem mensagem.",
+      "requirement_reference": "Sessão 1: 'E, se já tiver uma conta com ele, barra o outro cadastro.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o contrato da API (endpoint, payload, código ou corpo da resposta de duplicidade)."
+    },
+    {
+      "test_id": "C01-TC06",
+      "objective": "Verificar que o cadastro duplicado recusado não altera a conta existente: a senha original continua valendo e a senha da tentativa duplicada não dá acesso.",
+      "preconditions": "O cenário do C01-TC05 foi executado: existe uma conta com 'eva.rocha.tc05@exemplo.com' e senha 'SenhaOriginal1', e o cadastro duplicado com senha 'OutraSenha99' foi recusado. A funcionalidade de login (C02) está disponível.",
+      "inputs": "Login 1: e-mail 'eva.rocha.tc05@exemplo.com', senha 'SenhaOriginal1'. Login 2: e-mail 'eva.rocha.tc05@exemplo.com', senha 'OutraSenha99'.",
+      "steps": [
+        "Fazer login com o e-mail e a senha original.",
+        "Fazer login com o e-mail e a senha usada na tentativa duplicada."
+      ],
+      "expected_result": "O login 1 devolve um token, porque a conta original continua existindo. O login 2 não dá acesso, porque o outro cadastro foi barrado e essas credenciais não batem com nenhuma conta. Os formatos de token e de erro não estão definidos.",
+      "requirement_reference": "Sessão 1: 'se já tiver uma conta com ele, barra o outro cadastro.' Sessão 2: 'Se baterem, devolve um token ... Se as credenciais estiverem erradas, não entra.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há contrato de API nem para o cadastro nem para o login (rotas, campos, formato do token, códigos de resposta)."
+    },
+    {
+      "test_id": "C01-TC07",
+      "objective": "Verificar que um cadastro sem e-mail (campo ausente ou vazio) é recusado.",
+      "preconditions": "Nenhuma.",
+      "inputs": "nome: 'Fábio Nunes'; e-mail: '' (vazio) ou ausente; senha: 'SenhaValida123'.",
+      "steps": [
+        "Enviar uma solicitação de cadastro sem e-mail ou com e-mail vazio.",
+        "Observar a resposta do sistema."
+      ],
+      "expected_result": "O cadastro é recusado, porque um e-mail vazio não tem formato de e-mail. Código e mensagem de erro não estão definidos no documento.",
+      "requirement_reference": "Sessão 1: 'Nome, e-mail e senha. O e-mail tem que ter formato de e-mail mesmo.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o contrato da API. O documento também não diz se 'campo ausente' e 'campo vazio' são tratados da mesma forma."
+    },
+    {
+      "test_id": "C01-TC08",
+      "objective": "Verificar que um cadastro sem senha (campo ausente ou vazio) é recusado.",
+      "preconditions": "Nenhuma conta cadastrada com o e-mail usado.",
+      "inputs": "nome: 'Gabi Torres'; e-mail: 'gabi.torres.tc08@exemplo.com'; senha: '' (vazia) ou ausente.",
+      "steps": [
+        "Enviar uma solicitação de cadastro sem senha ou com senha vazia.",
+        "Observar a resposta do sistema."
+      ],
+      "expected_result": "O cadastro é recusado, porque uma senha vazia tem menos de oito caracteres. Código e mensagem de erro não estão definidos.",
+      "requirement_reference": "Sessão 1: 'Nome, e-mail e senha.' / 'Pelo menos oito.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Falta o contrato da API (endpoint, payload, resposta de erro)."
+    },
+    {
+      "test_id": "C01-TC09",
+      "objective": "Investigar o comportamento quando o cadastro é enviado sem nome (campo ausente ou vazio).",
+      "preconditions": "Nenhuma conta cadastrada com o e-mail usado.",
+      "inputs": "nome: '' (vazio) ou ausente; e-mail: 'sem.nome.tc09@exemplo.com'; senha: 'SenhaValida123'.",
+      "steps": [
+        "Enviar uma solicitação de cadastro sem nome ou com nome vazio.",
+        "Registrar a resposta do sistema."
+      ],
+      "expected_result": "Resultado esperado NÃO DETERMINADO pelo documento. O documento diz que a pessoa envia nome, e-mail e senha, mas não diz que o nome é obrigatório nem define validação para ele (ao contrário do título da tarefa, explicitamente 'não pode vir vazio'). O teste serve para registrar o comportamento observado e levar a lacuna aos stakeholders.",
+      "requirement_reference": "Sessão 1: 'Pra abrir uma conta, o que a pessoa manda?' — 'Nome, e-mail e senha.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O resultado esperado não está definido no documento, e o contrato da API (endpoint, payload, resposta) não está especificado."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "Não há contrato de API para o cadastro: o documento não define endpoint, método HTTP, nomes dos campos do payload (nome, e-mail, senha) nem formato do corpo (por exemplo, JSON). Por isso nenhum caso foi automatizado.",
+    "O formato da resposta de sucesso não está definido: código de status, corpo, identificador da conta criada e se dados sensíveis (como a senha) podem aparecer na resposta.",
+    "O formato das respostas de rejeição não está definido: códigos de status, mensagens, estrutura do erro, nem se erros diferentes (formato de e-mail, duplicidade, senha curta) têm respostas diferentes.",
+    "Não está definido se o nome é obrigatório, nem seus limites (tamanho mínimo/máximo, caracteres permitidos, espaços em branco).",
+    "O critério exato de 'formato de e-mail' não está definido (por exemplo, se exige domínio com ponto, caracteres permitidos, tamanho máximo).",
+    "Não está definido se a checagem de e-mail duplicado ignora maiúsculas/minúsculas ou espaços no início e no fim.",
+    "Para a senha, só há o mínimo ('pelo menos oito'). Não estão definidos tamanho máximo, exigência de composição (letras, números, símbolos) nem como espaços e caracteres multibyte contam no comprimento.",
+    "Não está definido se o cadastro exige autenticação ou se é uma rota pública.",
+    "Não está definida a precedência ou agregação de erros quando há mais de uma violação na mesma solicitação.",
+    "Não há rota de consulta de usuários. Confirmar que a conta foi ou não criada depende do login (C02), que também não tem contrato de API (rota, campos, formato do token).",
+    "Não há mecanismo definido para preparar e limpar dados de teste (por exemplo, remover contas criadas), o que afeta a repetição dos testes de duplicidade."
+  ]
+}

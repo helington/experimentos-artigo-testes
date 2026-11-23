@@ -1,0 +1,231 @@
+{
+  "scenario_id": "C04",
+  "test_cases": [
+    {
+      "test_id": "C04-TC01",
+      "objective": "Verificar que uma tarefa pode ser atribuída a um usuário existente.",
+      "preconditions": "Usuário A (criador) e usuário B cadastrados (RF01). Usuário A autenticado (RF05). Tarefa T criada por A com título não vazio (RF09/RF10) e sem responsável definido.",
+      "inputs": "Tarefa T; identificação do usuário B como responsável (o formato do identificador não está especificado).",
+      "steps": [
+        "Autenticar como usuário A.",
+        "Solicitar a atribuição da tarefa T ao usuário B.",
+        "Consultar a tarefa T ou a lista de tarefas atribuídas a B (RF16) para verificar quem é o responsável."
+      ],
+      "expected_result": "A atribuição é aceita e B passa a ser o responsável pela tarefa T. O formato da resposta e o código de status não estão especificados no documento.",
+      "requirement_reference": "RF13 - \"O sistema deve permitir atribuir uma tarefa a um usuário existente e trocar o responsável.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, método, payload, identificador de usuário (id ou e-mail), formato de resposta nem códigos de status para atribuição; também não define o contrato de autenticação (formato e transporte do token)."
+    },
+    {
+      "test_id": "C04-TC02",
+      "objective": "Verificar que o responsável de uma tarefa já atribuída pode ser trocado por outro usuário existente.",
+      "preconditions": "Usuários A (criador), B e C cadastrados. Usuário A autenticado. Tarefa T criada por A e já atribuída a B (C04-TC01).",
+      "inputs": "Tarefa T; identificação do usuário C como novo responsável.",
+      "steps": [
+        "Autenticar como usuário A.",
+        "Solicitar a atribuição da tarefa T ao usuário C.",
+        "Verificar o responsável atual da tarefa T."
+      ],
+      "expected_result": "A troca é aceita e C passa a ser o responsável pela tarefa T, substituindo B. O documento não especifica se uma tarefa admite mais de um responsável; o termo \"trocar o responsável\" indica substituição. O formato da resposta não está especificado.",
+      "requirement_reference": "RF13 - \"... e trocar o responsável.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há contrato de API (endpoint, payload, resposta) para atribuição ou troca de responsável, nem para consultar o responsável de uma tarefa."
+    },
+    {
+      "test_id": "C04-TC03",
+      "objective": "Verificar que a atribuição a um usuário inexistente é rejeitada.",
+      "preconditions": "Usuário A cadastrado e autenticado. Tarefa T criada por A. Identificador escolhido que comprovadamente não corresponde a nenhum usuário cadastrado.",
+      "inputs": "Tarefa T; identificador de usuário inexistente.",
+      "steps": [
+        "Autenticar como usuário A.",
+        "Solicitar a atribuição da tarefa T ao usuário inexistente.",
+        "Verificar o resultado da operação."
+      ],
+      "expected_result": "A atribuição é rejeitada. O código de erro, a mensagem e o formato da resposta não estão especificados no documento.",
+      "requirement_reference": "RF14 - \"O sistema deve rejeitar a atribuição se o usuário de destino não existir.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define o contrato de atribuição nem como a rejeição é sinalizada (código de status, corpo da resposta ou mensagem), o que impede escrever uma asserção objetiva."
+    },
+    {
+      "test_id": "C04-TC04",
+      "objective": "Verificar que o criador da tarefa pode editá-la.",
+      "preconditions": "Usuário A cadastrado e autenticado. Tarefa T criada por A.",
+      "inputs": "Tarefa T; novo título não vazio e/ou nova descrição.",
+      "steps": [
+        "Autenticar como usuário A (criador).",
+        "Solicitar a edição da tarefa T com novos valores.",
+        "Consultar a tarefa T."
+      ],
+      "expected_result": "A edição é aceita e a tarefa T reflete os novos valores. O formato da resposta não está especificado.",
+      "requirement_reference": "RF15 - \"O sistema deve restringir a edição de tarefas ao criador.\"; RF11 - \"O sistema deve permitir alterar uma tarefa existente.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há endpoint, método, payload nem formato de resposta definidos para a edição de tarefa ou para a consulta de uma tarefa."
+    },
+    {
+      "test_id": "C04-TC05",
+      "objective": "Verificar que um usuário autenticado que não é o criador nem o responsável não consegue editar a tarefa.",
+      "preconditions": "Usuários A e D cadastrados. Tarefa T criada por A; D não tem relação com T. Usuário D autenticado.",
+      "inputs": "Tarefa T; novos valores para título/descrição.",
+      "steps": [
+        "Autenticar como usuário D.",
+        "Solicitar a edição da tarefa T.",
+        "Verificar o resultado da operação.",
+        "Consultar a tarefa T (como A) para confirmar que os dados não mudaram."
+      ],
+      "expected_result": "A edição é rejeitada e a tarefa T permanece inalterada. O código de erro e a mensagem não estão especificados.",
+      "requirement_reference": "RF15 - \"O sistema deve restringir a edição de tarefas ao criador.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define o contrato de edição nem como a negação de permissão é sinalizada."
+    },
+    {
+      "test_id": "C04-TC06",
+      "objective": "Verificar que o responsável que não é o criador não consegue editar a tarefa.",
+      "preconditions": "Usuários A (criador) e B cadastrados. Tarefa T criada por A e atribuída a B (RF13). Usuário B autenticado.",
+      "inputs": "Tarefa T; novos valores para título/descrição.",
+      "steps": [
+        "Autenticar como usuário B (responsável, não criador).",
+        "Solicitar a edição da tarefa T.",
+        "Verificar o resultado da operação.",
+        "Consultar a tarefa T para confirmar que os dados não mudaram."
+      ],
+      "expected_result": "A edição é rejeitada, já que a restrição de edição é ao criador e B não é o criador; a tarefa T permanece inalterada. O código de erro e a mensagem não estão especificados.",
+      "requirement_reference": "RF15 - \"O sistema deve restringir a edição de tarefas ao criador.\"; RF13",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há contrato de API para edição, atribuição ou sinalização de erro de permissão."
+    },
+    {
+      "test_id": "C04-TC07",
+      "objective": "Verificar que a listagem de tarefas atribuídas retorna as tarefas atribuídas ao usuário autenticado.",
+      "preconditions": "Usuários A e B cadastrados. Tarefas T1 e T2 criadas por A e atribuídas a B.",
+      "inputs": "Credenciais/token do usuário B.",
+      "steps": [
+        "Autenticar como usuário B.",
+        "Solicitar a listagem de tarefas atribuídas.",
+        "Verificar as tarefas retornadas."
+      ],
+      "expected_result": "A listagem contém T1 e T2. A ordenação, a paginação e o formato dos itens não estão especificados.",
+      "requirement_reference": "RF16 - \"O sistema deve listar as tarefas atribuídas ao usuário autenticado.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, parâmetros nem estrutura da resposta da listagem."
+    },
+    {
+      "test_id": "C04-TC08",
+      "objective": "Verificar que a listagem do usuário autenticado não inclui tarefas atribuídas a outros usuários nem tarefas sem atribuição.",
+      "preconditions": "Usuários A, B e C cadastrados. Tarefa T1 atribuída a B; tarefa T2 atribuída a C; tarefa T3 sem responsável; todas criadas por A.",
+      "inputs": "Credenciais/token do usuário B.",
+      "steps": [
+        "Autenticar como usuário B.",
+        "Solicitar a listagem de tarefas atribuídas.",
+        "Verificar as tarefas retornadas."
+      ],
+      "expected_result": "Pela leitura de RF16 (tarefas atribuídas ao usuário autenticado), a listagem contém T1 e não contém T2 nem T3. O documento não declara essa exclusão explicitamente; ela decorre da interpretação do escopo \"atribuídas ao usuário autenticado\".",
+      "requirement_reference": "RF16 - \"O sistema deve listar as tarefas atribuídas ao usuário autenticado.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há contrato da listagem nem da atribuição. Além disso, a exclusão de outras tarefas é uma interpretação, não uma regra explícita."
+    },
+    {
+      "test_id": "C04-TC09",
+      "objective": "Verificar que, após a troca de responsável, a tarefa aparece na listagem do novo responsável e deixa de aparecer na do anterior.",
+      "preconditions": "Usuários A, B e C cadastrados. Tarefa T criada por A e atribuída a B; depois o responsável é trocado para C (RF13).",
+      "inputs": "Tokens dos usuários B e C.",
+      "steps": [
+        "Autenticado como A, trocar o responsável de T de B para C.",
+        "Autenticar como C e listar as tarefas atribuídas.",
+        "Autenticar como B e listar as tarefas atribuídas."
+      ],
+      "expected_result": "T aparece na listagem de C e não aparece na listagem de B. O formato da listagem não está especificado.",
+      "requirement_reference": "RF13 - \"... trocar o responsável.\"; RF16",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há contratos de API para atribuição e listagem."
+    },
+    {
+      "test_id": "C04-TC10",
+      "objective": "Verificar a listagem para um usuário autenticado sem tarefas atribuídas.",
+      "preconditions": "Usuário E cadastrado e sem nenhuma tarefa atribuída.",
+      "inputs": "Token do usuário E.",
+      "steps": [
+        "Autenticar como usuário E.",
+        "Solicitar a listagem de tarefas atribuídas.",
+        "Verificar o resultado."
+      ],
+      "expected_result": "Nenhuma tarefa é listada. A forma de representar a ausência de tarefas (lista vazia, mensagem ou status específico) não está especificada.",
+      "requirement_reference": "RF16 - \"O sistema deve listar as tarefas atribuídas ao usuário autenticado.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O formato da resposta de listagem, inclusive o caso vazio, não está definido."
+    },
+    {
+      "test_id": "C04-TC11",
+      "objective": "Verificar que a listagem de tarefas atribuídas exige autenticação.",
+      "preconditions": "Existem tarefas atribuídas a algum usuário. Requisição feita sem token, ou com o token de uma sessão encerrada (RF07).",
+      "inputs": "Requisição de listagem sem credenciais ou com um token invalidado por logout.",
+      "steps": [
+        "Solicitar a listagem de tarefas atribuídas sem estar autenticado.",
+        "Verificar o resultado.",
+        "Repetir com o token de uma sessão encerrada por logout."
+      ],
+      "expected_result": "O acesso é recusado e nenhuma tarefa é retornada. O documento não lista explicitamente quais rotas são protegidas; RF16 se refere ao \"usuário autenticado\" e RF08 exige autenticação em rotas protegidas. O código de status e a mensagem não estão especificados.",
+      "requirement_reference": "RF16; RF08 - \"O sistema deve exigir autenticação para acessar rotas protegidas.\"; RF07",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há endpoint de listagem, mecanismo de envio do token nem forma de sinalizar a recusa definidos."
+    },
+    {
+      "test_id": "C04-TC12",
+      "objective": "Verificar quem tem permissão para atribuir ou trocar o responsável de uma tarefa (usuário que não é o criador).",
+      "preconditions": "Usuários A (criador), B e D cadastrados. Tarefa T criada por A. Usuário D, que não é o criador, autenticado.",
+      "inputs": "Tarefa T; usuário B como destino da atribuição.",
+      "steps": [
+        "Autenticar como usuário D.",
+        "Solicitar a atribuição da tarefa T ao usuário B.",
+        "Verificar o resultado e o responsável de T."
+      ],
+      "expected_result": "Não determinado pelo documento. Ele não define se atribuir ou trocar o responsável conta como \"edição\" sujeita à restrição de RF15, nem quem está autorizado a fazer a atribuição.",
+      "requirement_reference": "RF13; RF15 - \"O sistema deve restringir a edição de tarefas ao criador.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O resultado esperado é indeterminado e não há contrato de API para atribuição."
+    },
+    {
+      "test_id": "C04-TC13",
+      "objective": "Verificar se a exclusão de uma tarefa por quem não é o criador é permitida.",
+      "preconditions": "Usuários A (criador) e D cadastrados. Tarefa T criada por A. Usuário D autenticado.",
+      "inputs": "Tarefa T.",
+      "steps": [
+        "Autenticar como usuário D.",
+        "Solicitar a exclusão da tarefa T.",
+        "Verificar se T ainda existe."
+      ],
+      "expected_result": "Não determinado pelo documento. RF15 restringe apenas a \"edição\" ao criador, e RF12 não define restrição de autoria para a exclusão.",
+      "requirement_reference": "RF15; RF12 - \"O sistema deve permitir excluir uma tarefa existente.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O resultado esperado é indeterminado e não há contrato de API para exclusão."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não contém nenhum contrato de API: não há URL base, endpoints, métodos HTTP, payloads, formato de resposta nem códigos de status. Por isso nenhum caso foi automatizado em Vitest/TypeScript.",
+    "O mecanismo de autenticação não está especificado: não se sabe o formato do token, como ele é transmitido (cabeçalho, cookie etc.) nem sua validade.",
+    "Não se sabe como o usuário de destino é identificado na atribuição (id, e-mail ou outro campo).",
+    "Não está definido se uma tarefa admite um único responsável ou vários, nem se é possível remover o responsável (desatribuir).",
+    "Não está definido quem pode atribuir ou trocar o responsável, nem se a atribuição conta como 'edição' sujeita a RF15.",
+    "Não está definido se o criador pode atribuir a tarefa a si mesmo.",
+    "RF15 trata apenas da edição. A permissão para excluir (RF12) e para alterar status ou prazo (C05) por quem não é o criador não está definida.",
+    "A forma de sinalizar a rejeição de uma atribuição a usuário inexistente (RF14) e a negação de edição (RF15) não está definida: não há código de erro nem mensagem.",
+    "Não está definido o efeito de uma atribuição rejeitada sobre o responsável anterior (presume-se que ele não muda, mas isso não está escrito).",
+    "O comportamento ao atribuir uma tarefa inexistente ou excluída não está definido.",
+    "Para a listagem de tarefas atribuídas (RF16), não estão definidos: ordenação, paginação, campos retornados, representação da lista vazia e se tarefas excluídas ou concluídas aparecem.",
+    "O documento não lista explicitamente quais rotas são protegidas (RF08); presume-se que as operações de C04 exigem autenticação pelo termo 'usuário autenticado' em RF16.",
+    "O comportamento ao excluir um usuário que é responsável por tarefas não está definido (o documento não prevê exclusão de usuários)."
+  ]
+}

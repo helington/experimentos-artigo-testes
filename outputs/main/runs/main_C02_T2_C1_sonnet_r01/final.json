@@ -1,0 +1,159 @@
+{
+  "scenario_id": "C02",
+  "test_cases": [
+    {
+      "test_id": "C02-TC01",
+      "objective": "Verificar que o login com e-mail e senha corretos é aceito e fornece um token.",
+      "preconditions": "Existe um usuário cadastrado (C01/RF01) com e-mail E1 e senha S1 (mínimo de oito caracteres, conforme RF04).",
+      "inputs": "E-mail E1 e senha S1, ambos corretos.",
+      "steps": [
+        "Cadastrar (ou garantir a existência de) um usuário com e-mail E1 e senha S1.",
+        "Solicitar login informando E1 e S1.",
+        "Verificar o resultado da solicitação e a presença de um token."
+      ],
+      "expected_result": "O login é aceito e o sistema fornece um token. O formato do token, o código de status e a estrutura da resposta não estão especificados no documento.",
+      "requirement_reference": "RF05 - \"O sistema deve permitir o login por e-mail e senha e fornecer um token quando ambos estiverem corretos.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint de login, método, formato de payload, formato de resposta nem a localização do token. Também não define a interface de cadastro usada na pré-condição."
+    },
+    {
+      "test_id": "C02-TC02",
+      "objective": "Verificar que o login com e-mail cadastrado e senha incorreta é recusado e não fornece token.",
+      "preconditions": "Existe um usuário cadastrado com e-mail E1 e senha S1.",
+      "inputs": "E-mail E1 e uma senha S2 diferente de S1.",
+      "steps": [
+        "Solicitar login informando E1 e S2.",
+        "Verificar o resultado e a ausência de token."
+      ],
+      "expected_result": "O login é recusado e nenhum token é fornecido. O código de erro e a mensagem não estão especificados.",
+      "requirement_reference": "RF06 - \"O sistema deve recusar login com credenciais incorretas.\"; RF05 (token só quando ambos corretos)",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, payload, formato de resposta e código/forma de recusa do login."
+    },
+    {
+      "test_id": "C02-TC03",
+      "objective": "Verificar que o login com e-mail não cadastrado é recusado e não fornece token.",
+      "preconditions": "Nenhum usuário cadastrado com o e-mail E_x.",
+      "inputs": "E-mail E_x não cadastrado e uma senha qualquer que atenda ao formato mínimo.",
+      "steps": [
+        "Garantir que E_x não está cadastrado.",
+        "Solicitar login com E_x e a senha.",
+        "Verificar o resultado e a ausência de token."
+      ],
+      "expected_result": "O login é recusado e nenhum token é fornecido. O código de erro e a mensagem não estão especificados.",
+      "requirement_reference": "RF06 - \"O sistema deve recusar login com credenciais incorretas.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, payload e forma de recusa. O documento não diz explicitamente que e-mail inexistente conta como credencial incorreta, embora seja uma interpretação direta do requisito."
+    },
+    {
+      "test_id": "C02-TC04",
+      "objective": "Verificar o comportamento do login quando e-mail ou senha são omitidos ou vazios.",
+      "preconditions": "Existe um usuário cadastrado com e-mail E1 e senha S1.",
+      "inputs": "Variantes: (a) e-mail vazio com senha S1; (b) E1 com senha vazia; (c) ambos vazios.",
+      "steps": [
+        "Solicitar login para cada variante.",
+        "Verificar o resultado e a ausência de token."
+      ],
+      "expected_result": "Não determinado com precisão pelo documento. Como não há credenciais corretas, nenhum token deve ser fornecido (RF05 só fornece token quando ambos estiverem corretos), mas o tipo de recusa (credencial inválida ou erro de validação) não está especificado.",
+      "requirement_reference": "RF05/RF06 (aplicação indireta; o documento não trata campos ausentes).",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam o contrato de login e a definição do tratamento de campos vazios ou omitidos."
+    },
+    {
+      "test_id": "C02-TC05",
+      "objective": "Verificar que, após o logout, o token da sessão encerrada não pode ser reutilizado.",
+      "preconditions": "Usuário cadastrado com credenciais conhecidas. Login realizado com sucesso e token T1 obtido. Existe ao menos uma rota que exige autenticação (RF08), a ser usada para verificar o efeito.",
+      "inputs": "Token T1 da sessão ativa.",
+      "steps": [
+        "Realizar login e obter T1.",
+        "Confirmar que T1 é aceito em uma rota protegida.",
+        "Solicitar o encerramento da sessão (logout) com T1.",
+        "Tentar reutilizar T1 em uma rota protegida."
+      ],
+      "expected_result": "O logout é concluído e a reutilização de T1 é impedida (acesso negado). O código de status e a mensagem não estão especificados.",
+      "requirement_reference": "RF07 - \"O sistema deve permitir que o usuário encerre a sessão e impedir a reutilização dessa sessão após o logout.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint e método de logout, como transmitir o token, e quais rotas são protegidas. Nenhuma rota protegida é nomeada no documento."
+    },
+    {
+      "test_id": "C02-TC06",
+      "objective": "Verificar que uma rota protegida recusa o acesso sem autenticação.",
+      "preconditions": "Existe ao menos uma rota protegida (identificação não disponível no documento).",
+      "inputs": "Requisição à rota protegida sem token.",
+      "steps": [
+        "Enviar requisição a uma rota protegida sem credencial de autenticação.",
+        "Verificar o resultado."
+      ],
+      "expected_result": "O acesso é negado por falta de autenticação. O código de status e a mensagem não estão especificados.",
+      "requirement_reference": "RF08 - \"O sistema deve exigir autenticação para acessar rotas protegidas.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não identifica nenhuma rota protegida, método HTTP, nem o mecanismo de envio do token."
+    },
+    {
+      "test_id": "C02-TC07",
+      "objective": "Verificar que uma rota protegida permite o acesso com token válido obtido por login.",
+      "preconditions": "Usuário cadastrado e logado, com token T1 válido. Existe ao menos uma rota protegida.",
+      "inputs": "Token T1 válido.",
+      "steps": [
+        "Realizar login e obter T1.",
+        "Enviar requisição a uma rota protegida com T1.",
+        "Verificar que o acesso não é negado por falta de autenticação."
+      ],
+      "expected_result": "A requisição não é recusada por falta de autenticação. O conteúdo e o status exatos da resposta dependem da rota e não estão especificados.",
+      "requirement_reference": "RF08 e RF05",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam rota protegida concreta, formato de envio do token e resposta esperada."
+    },
+    {
+      "test_id": "C02-TC08",
+      "objective": "Verificar que uma rota protegida recusa token inválido (malformado, adulterado ou nunca emitido).",
+      "preconditions": "Existe ao menos uma rota protegida.",
+      "inputs": "Valor de token arbitrário que não foi emitido pelo sistema.",
+      "steps": [
+        "Enviar requisição a uma rota protegida com o token inválido.",
+        "Verificar o resultado."
+      ],
+      "expected_result": "O acesso é negado, por não haver autenticação válida (interpretação de RF08). O código de status e a mensagem não estão especificados.",
+      "requirement_reference": "RF08 (aplicação indireta: exigir autenticação implica recusar autenticação inválida)",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam rota protegida, mecanismo de envio do token e a forma de recusa. O documento não detalha explicitamente o tratamento de tokens inválidos."
+    },
+    {
+      "test_id": "C02-TC09",
+      "objective": "Verificar que um login recusado não concede acesso a rotas protegidas.",
+      "preconditions": "Existe um usuário cadastrado com e-mail E1 e senha S1. Existe ao menos uma rota protegida.",
+      "inputs": "E-mail E1 com senha incorreta S2.",
+      "steps": [
+        "Tentar login com E1 e S2 (recusado).",
+        "Tentar acessar uma rota protegida sem token válido."
+      ],
+      "expected_result": "O acesso à rota protegida é negado, pois nenhuma sessão autenticada foi criada.",
+      "requirement_reference": "RF06 e RF08",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoints de login e de rota protegida, e o contrato de requisição e resposta."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não define nenhum endpoint, método HTTP, formato de payload ou de resposta para login, logout, cadastro ou rotas protegidas; por isso nenhum caso é automatizável sem inventar o contrato.",
+    "Não está definido como o token é transmitido nas requisições (cabeçalho, cookie ou outro) nem seu formato, validade ou expiração.",
+    "Não está especificado quais rotas são protegidas. Só é possível inferir que as rotas de tarefas (C03 a C05) exigem autenticação, e isso não é afirmado de forma explícita.",
+    "Não há códigos de status, mensagens ou estrutura de erro para recusa de login, acesso não autenticado ou uso de sessão encerrada.",
+    "Não está especificado o tratamento de campos de login ausentes ou vazios, nem de e-mail com formato inválido no login.",
+    "Não está definido se a resposta deve distinguir e-mail inexistente de senha incorreta.",
+    "Não está especificado o comportamento de logout sem token ou com token já encerrado (logout repetido).",
+    "Não está especificado se múltiplas sessões do mesmo usuário são independentes (logout de uma sessão não invalida as demais) nem se um novo login após o logout gera um novo token.",
+    "Não há regras sobre sensibilidade a maiúsculas e minúsculas no e-mail, nem sobre espaços em branco nas credenciais.",
+    "Não há regras de bloqueio ou limitação de tentativas de login.",
+    "Não há credenciais ou dados pré-existentes definidos; a pré-condição de usuário cadastrado depende da interface de C01, também não especificada."
+  ]
+}

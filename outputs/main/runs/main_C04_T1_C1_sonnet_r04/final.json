@@ -1,0 +1,197 @@
+{
+  "scenario_id": "C04",
+  "test_cases": [
+    {
+      "test_id": "C04-TC01",
+      "objective": "Verificar que é possível definir como responsável de uma tarefa um usuário cadastrado.",
+      "preconditions": "Usuário A (criador) cadastrado e autenticado; usuário B cadastrado; tarefa existente criada por A sem responsável (ou com a atribuição feita conforme o mecanismo ainda não especificado).",
+      "inputs": "Identificador da tarefa; identificador do usuário B como responsável. O formato do identificador e do payload não está definido no documento.",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a atribuição da tarefa ao usuário B.",
+        "Consultar a tarefa e/ou a lista de atribuídas de B para confirmar a atribuição."
+      ],
+      "expected_result": "A tarefa passa a ter B como responsável (o sistema aceita a atribuição a usuário cadastrado). Status/código de resposta e formato do corpo NÃO estão determinados no documento.",
+      "requirement_reference": "Sessão 3: \"Eu queria tanto colocar um responsável quanto trocar depois.\" / \"tem que ser alguém cadastrado.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, método, payload, campo de responsável, nem se a atribuição ocorre na criação ou na edição, nem o código de sucesso."
+    },
+    {
+      "test_id": "C04-TC02",
+      "objective": "Verificar que o responsável pode ser trocado depois de já definido, por outro usuário cadastrado.",
+      "preconditions": "Usuários A (criador), B e C cadastrados; A autenticado; tarefa criada por A com B como responsável.",
+      "inputs": "Identificador da tarefa; identificador de C como novo responsável.",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a troca do responsável de B para C.",
+        "Consultar a tarefa para verificar o responsável atual.",
+        "Consultar a lista de atribuídas de C e a de B."
+      ],
+      "expected_result": "C passa a ser o responsável. Que a tarefa deixe de constar na lista de atribuídas de B é consequência inferida de \"trocar\", mas não é dita explicitamente. Códigos de resposta não determinados.",
+      "requirement_reference": "Sessão 3: \"colocar um responsável quanto trocar depois\"; \"Na lista de atribuídas, cada pessoa vê as que foram atribuídas a ela.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Contrato de API (endpoint, payload, quem pode trocar o responsável) não especificado."
+    },
+    {
+      "test_id": "C04-TC03",
+      "objective": "Verificar que a atribuição a um usuário inexistente é recusada.",
+      "preconditions": "Usuário A autenticado; tarefa existente de A; identificador que não corresponde a nenhum usuário cadastrado.",
+      "inputs": "Identificador da tarefa; identificador de usuário inexistente como responsável.",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a atribuição da tarefa ao usuário inexistente.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A atribuição é recusada e a tarefa não fica apontando para o usuário inexistente (responsável permanece como antes). Código de erro, status HTTP e mensagem NÃO estão determinados.",
+      "requirement_reference": "Sessão 3: \"tem que ser alguém cadastrado. Se essa pessoa nem existe no sistema, não dá pra deixar a tarefa apontando pra ela.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, formato do campo de responsável, formato de identificador de usuário e o código/formato de erro esperado."
+    },
+    {
+      "test_id": "C04-TC04",
+      "objective": "Verificar que a troca de responsável para usuário inexistente também é recusada e preserva o responsável anterior.",
+      "preconditions": "Usuários A e B cadastrados; A autenticado; tarefa de A com B como responsável.",
+      "inputs": "Identificador da tarefa; identificador de usuário inexistente.",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a troca do responsável para o usuário inexistente.",
+        "Consultar a tarefa e a lista de atribuídas de B."
+      ],
+      "expected_result": "A troca é recusada; B segue como responsável. A preservação do valor anterior é inferência de \"não dá pra deixar a tarefa apontando pra ela\"; resposta de erro não determinada.",
+      "requirement_reference": "Sessão 3: \"Se essa pessoa nem existe no sistema, não dá pra deixar a tarefa apontando pra ela.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Contrato de API ausente; formato de erro não definido."
+    },
+    {
+      "test_id": "C04-TC05",
+      "objective": "Verificar que o criador da tarefa consegue editá-la.",
+      "preconditions": "Usuário A autenticado, criador de uma tarefa existente; B é o responsável pela tarefa.",
+      "inputs": "Identificador da tarefa; novo título válido (não vazio).",
+      "steps": [
+        "Autenticar como A.",
+        "Solicitar a edição do título da tarefa.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A edição é permitida e o título é atualizado. Resposta exata não determinada.",
+      "requirement_reference": "Sessão 3: \"Pra editar, fica com quem criou a tarefa.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint, método e payload de edição não são especificados no documento."
+    },
+    {
+      "test_id": "C04-TC06",
+      "objective": "Verificar que o responsável (não criador) NÃO consegue editar a tarefa atribuída a ele.",
+      "preconditions": "Usuário A (criador) e B (responsável) cadastrados; tarefa criada por A e atribuída a B; B autenticado.",
+      "inputs": "Identificador da tarefa; novo título válido.",
+      "steps": [
+        "Autenticar como B.",
+        "Solicitar a edição da tarefa.",
+        "Autenticar como A (ou consultar como B) e verificar que a tarefa não foi alterada."
+      ],
+      "expected_result": "A edição por B não é permitida (edição restrita ao criador) e a tarefa permanece inalterada. Status HTTP/código de erro NÃO determinados.",
+      "requirement_reference": "Sessão 3: \"Quem tá como responsável ganha edição também?\" / \"Pra editar, fica com quem criou a tarefa.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há contrato de edição nem o código de recusa de permissão (ex.: 403 ou outro) definido; não se deve presumi-lo."
+    },
+    {
+      "test_id": "C04-TC07",
+      "objective": "Verificar que um usuário que não é criador nem responsável não consegue editar a tarefa.",
+      "preconditions": "Usuários A (criador), B (responsável) e D (terceiro) cadastrados; tarefa de A atribuída a B; D autenticado.",
+      "inputs": "Identificador da tarefa; novo título válido.",
+      "steps": [
+        "Autenticar como D.",
+        "Solicitar a edição da tarefa.",
+        "Verificar que a tarefa permanece inalterada."
+      ],
+      "expected_result": "A edição não é permitida (somente o criador edita) e a tarefa permanece inalterada. Resposta exata não determinada. Dedução da regra \"edita quem criou\".",
+      "requirement_reference": "Sessão 3: \"Pra editar, fica com quem criou a tarefa.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Contrato de edição e resposta de recusa não especificados."
+    },
+    {
+      "test_id": "C04-TC08",
+      "objective": "Verificar que o responsável consegue consultar a tarefa que lhe foi atribuída.",
+      "preconditions": "Usuários A (criador) e B cadastrados; tarefa de A atribuída a B; B autenticado.",
+      "inputs": "Identificador da tarefa.",
+      "steps": [
+        "Autenticar como B.",
+        "Solicitar a consulta da tarefa atribuída.",
+        "Verificar o conteúdo retornado."
+      ],
+      "expected_result": "A consulta é permitida e retorna a tarefa atribuída a B. Formato da resposta e existência de endpoint de consulta individual não determinados.",
+      "requirement_reference": "Sessão 3: \"O responsável precisa conseguir consultar aquilo que ficou com ele.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define se a consulta é por endpoint individual ou lista, nem rota, método ou formato da resposta."
+    },
+    {
+      "test_id": "C04-TC09",
+      "objective": "Verificar que a lista de atribuídas mostra a cada pessoa somente as tarefas atribuídas a ela.",
+      "preconditions": "Usuários A (criador), B e C cadastrados; tarefa T1 atribuída a B; tarefa T2 atribuída a C; tarefa T3 sem responsável.",
+      "inputs": "Requisição da lista de atribuídas autenticada como B e depois como C.",
+      "steps": [
+        "Autenticar como B e solicitar a lista de atribuídas.",
+        "Autenticar como C e solicitar a lista de atribuídas.",
+        "Comparar os conteúdos."
+      ],
+      "expected_result": "A lista de B contém T1 e não contém T2 nem T3; a lista de C contém T2 e não contém T1 nem T3. Formato, paginação e ordenação não determinados.",
+      "requirement_reference": "Sessão 3: \"Na lista de atribuídas, cada pessoa vê as que foram atribuídas a ela.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint da lista de atribuídas, método e estrutura da resposta não estão definidos."
+    },
+    {
+      "test_id": "C04-TC10",
+      "objective": "Verificar que, após trocar o responsável, a lista de atribuídas reflete a nova atribuição.",
+      "preconditions": "Usuários A, B e C cadastrados; tarefa de A atribuída inicialmente a B.",
+      "inputs": "Troca de responsável de B para C; consultas às listas de atribuídas de B e C.",
+      "steps": [
+        "Como A, trocar o responsável de B para C.",
+        "Como C, listar atribuídas.",
+        "Como B, listar atribuídas."
+      ],
+      "expected_result": "A tarefa aparece na lista de atribuídas de C. Ausência na lista de B é a leitura natural de \"cada pessoa vê as que foram atribuídas a ela\", mas não é explicitada para o caso de troca.",
+      "requirement_reference": "Sessão 3: \"trocar depois\"; \"Na lista de atribuídas, cada pessoa vê as que foram atribuídas a ela.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Contrato de API ausente; ausência na lista do antigo responsável decorre de interpretação."
+    },
+    {
+      "test_id": "C04-TC11",
+      "objective": "Verificar que a lista de atribuídas exige autenticação.",
+      "preconditions": "Nenhuma sessão ativa (sem token).",
+      "inputs": "Requisição à lista de atribuídas sem credencial.",
+      "steps": [
+        "Enviar a requisição sem token.",
+        "Observar a resposta."
+      ],
+      "expected_result": "A requisição não é atendida (acesso negado por falta de autenticação). Status/código não determinados. Presume-se que a lista de atribuídas seja uma \"rota de tarefa\".",
+      "requirement_reference": "Sessão 2: \"Essas rotas precisam de autenticação.\" (referente às chamadas de tarefa)",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint da lista de atribuídas, esquema de envio do token e código de erro não definidos; abrangência da regra sobre a lista de atribuídas é interpretação."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "Nenhum endpoint, método HTTP, formato de payload, esquema de envio do token (ex.: header) ou formato de resposta é definido; por isso nenhum caso é automatizável sem inventar contrato.",
+    "Não está definido se o responsável é informado na criação da tarefa, em uma edição ou em operação dedicada de atribuição, nem o nome do campo.",
+    "Não está definido quem pode atribuir ou trocar o responsável (apenas o criador? o responsável atual? qualquer autenticado?).",
+    "Não está definido se é possível remover o responsável (desatribuir) nem se a atribuição é opcional.",
+    "Não está definido se o criador pode atribuir a tarefa a si mesmo.",
+    "Não há códigos de status, códigos de erro ou mensagens para: usuário inexistente, falta de permissão de edição, acesso não autorizado.",
+    "Permissão de exclusão não especificada: só o criador pode excluir? O responsável pode?",
+    "Visibilidade da tarefa por usuários que não são criador nem responsável não está definida (podem consultar ou não?).",
+    "Não está definido se o responsável pode alterar o status da tarefa (início/conclusão); o documento diz apenas que o status muda ao começar/terminar o trabalho.",
+    "Não está definido o formato do identificador de usuário e de tarefa, nem o comportamento para identificadores malformados, inexistentes ou de outra tarefa (o documento adia esses casos).",
+    "Não há definição de ordenação, paginação ou campos retornados na lista de atribuídas, nem se o criador vê as suas próprias tarefas em outra lista.",
+    "Não está claro o comportamento quando a tarefa já atribuída tem o usuário responsável posteriormente removido (exclusão de usuários não é mencionada).",
+    "Regras de prazo, status e atraso (mesma Sessão 3) foram tratadas como fora do escopo de C04; aqui só se ressalta que o documento deixa em aberto a comparação 'no mesmo instante' do prazo."
+  ]
+}

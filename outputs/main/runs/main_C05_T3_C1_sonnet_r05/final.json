@@ -1,0 +1,263 @@
+{
+  "scenario_id": "C05",
+  "test_cases": [
+    {
+      "test_id": "C05-TC01",
+      "objective": "Verificar que a criação de tarefa com prazo posterior ao horário atual da API é aceita e o prazo é armazenado.",
+      "preconditions": "Usuário autenticado com token válido (C02). Horário atual da API fixado em 2026-10-15T12:00:00Z. O mecanismo para fixar o relógio não é descrito no documento.",
+      "inputs": "Dados válidos de nova tarefa (título não vazio) e prazo 2026-10-16T12:00:00Z (posterior ao horário atual).",
+      "steps": [
+        "Autenticar o usuário e obter um token válido.",
+        "Com o relógio da API em 2026-10-15T12:00:00Z, solicitar a criação de tarefa com título válido e prazo 2026-10-16T12:00:00Z.",
+        "Consultar a tarefa criada, se houver forma de consulta."
+      ],
+      "expected_result": "A API aceita a criação (o código HTTP exato de sucesso não é especificado) e armazena o prazo informado. A tarefa consultada apresenta o prazo 2026-10-16T12:00:00Z.",
+      "requirement_reference": "RF17 / B33: \"Given um usuário autenticado, dados válidos para uma nova tarefa e prazo posterior ao horário atual da API When o usuário cria a tarefa com esse prazo Then a API aceita e armazena o prazo.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define o endpoint nem o método de criação de tarefa, o nome e o formato do campo de prazo, o formato do payload e do token, o código HTTP de sucesso, a forma de consultar a tarefa nem o mecanismo para fixar o relógio da API."
+    },
+    {
+      "test_id": "C05-TC02",
+      "objective": "Verificar o valor-limite: prazo exatamente igual ao horário atual da API é aceito na criação.",
+      "preconditions": "Usuário autenticado. Horário atual da API fixado em 2026-10-15T12:00:00Z.",
+      "inputs": "Dados válidos de nova tarefa e prazo 2026-10-15T12:00:00Z.",
+      "steps": [
+        "Autenticar o usuário.",
+        "Com o relógio da API congelado em 2026-10-15T12:00:00Z, solicitar a criação de tarefa com prazo 2026-10-15T12:00:00Z.",
+        "Consultar a tarefa criada, se houver forma de consulta."
+      ],
+      "expected_result": "A API aceita a criação e armazena o prazo 2026-10-15T12:00:00Z. Não há rejeição com HTTP 422.",
+      "requirement_reference": "Decisões de aceite C05: \"O prazo pode ser igual ao horário atual da API.\"; B34: \"prazo exatamente igual ao horário atual da API ... Then a API aceita e armazena o prazo.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não especifica endpoint, payload, nome e formato do campo de prazo, código HTTP de sucesso nem como congelar o relógio da API. Sem relógio controlado, a igualdade exata não é verificável."
+    },
+    {
+      "test_id": "C05-TC03",
+      "objective": "Verificar que o criador pode atualizar o prazo de uma tarefa existente para um prazo futuro.",
+      "preconditions": "Tarefa existente criada pelo usuário autenticado, com ou sem prazo anterior. Horário atual da API em 2026-10-15T12:00:00Z.",
+      "inputs": "Novo prazo 2026-10-20T12:00:00Z.",
+      "steps": [
+        "Autenticar como criador da tarefa.",
+        "Solicitar a atualização apenas do prazo para 2026-10-20T12:00:00Z.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A API aceita a atualização e armazena o novo prazo 2026-10-20T12:00:00Z. O código HTTP de sucesso não é especificado.",
+      "requirement_reference": "RF18 / B35: \"Given uma tarefa existente, seu criador autenticado e um novo prazo futuro When o criador atualiza o prazo Then a API aceita e armazena o novo prazo.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, método, payload de edição, nome e formato do campo de prazo, nem como consultar a tarefa e fixar o relógio."
+    },
+    {
+      "test_id": "C05-TC04",
+      "objective": "Verificar que a criação de tarefa com prazo anterior ao horário atual é recusada com HTTP 422 e que a tarefa não é persistida com o prazo inválido.",
+      "preconditions": "Usuário autenticado. Horário atual da API em 2026-10-15T12:00:00Z.",
+      "inputs": "Dados válidos de nova tarefa e prazo 2026-10-14T12:00:00Z (anterior ao horário atual).",
+      "steps": [
+        "Autenticar o usuário.",
+        "Solicitar a criação de tarefa com prazo 2026-10-14T12:00:00Z.",
+        "Verificar a resposta.",
+        "Verificar que o prazo inválido não foi armazenado, por exemplo listando as tarefas."
+      ],
+      "expected_result": "A API retorna HTTP 422 e não armazena o prazo inválido. O documento não determina se a tarefa chega a ser criada sem prazo. A verificação deve cobrir apenas a ausência do prazo inválido.",
+      "requirement_reference": "RF18 / B36: \"prazo anterior ao horário atual da API When o usuário tenta definir esse prazo ao criar ou atualizar a tarefa Then a API retorna HTTP 422 e não armazena o prazo inválido.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, payload, nome e formato do campo de prazo, nem o formato do corpo de erro. Também não define como verificar a não persistência nem como fixar o relógio."
+    },
+    {
+      "test_id": "C05-TC05",
+      "objective": "Verificar que a atualização do prazo para um valor anterior ao horário atual é recusada com HTTP 422 e preserva o prazo anterior.",
+      "preconditions": "Tarefa existente do criador autenticado com prazo válido P0 (por exemplo 2026-10-18T12:00:00Z). Horário atual da API em 2026-10-15T12:00:00Z.",
+      "inputs": "Novo prazo 2026-10-14T12:00:00Z.",
+      "steps": [
+        "Autenticar como criador.",
+        "Solicitar a atualização do prazo para 2026-10-14T12:00:00Z.",
+        "Verificar a resposta.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A API retorna HTTP 422 e não armazena o prazo inválido. O prazo da tarefa permanece P0.",
+      "requirement_reference": "RF18 / B36 (parte \"atualizar a tarefa\"): \"Then a API retorna HTTP 422 e não armazena o prazo inválido.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, método, payload de edição, nome e formato do campo de prazo, nem como consultar a tarefa e fixar o relógio."
+    },
+    {
+      "test_id": "C05-TC06",
+      "objective": "Verificar o valor-limite imediatamente anterior ao horário atual: prazo um segundo antes é recusado.",
+      "preconditions": "Usuário autenticado. Horário atual da API congelado em 2026-10-15T12:00:00Z.",
+      "inputs": "Dados válidos de nova tarefa e prazo 2026-10-15T11:59:59Z.",
+      "steps": [
+        "Autenticar o usuário.",
+        "Solicitar a criação de tarefa com prazo 2026-10-15T11:59:59Z.",
+        "Verificar a resposta."
+      ],
+      "expected_result": "A API retorna HTTP 422 e não armazena o prazo. O dado 11:59:59Z é um exemplo concreto de \"anterior ao momento atual\". A granularidade mínima de comparação não é especificada.",
+      "requirement_reference": "RF18: \"O sistema deve recusar prazos anteriores ao momento atual.\"; B36.",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, payload, nome e formato do campo de prazo, precisão temporal da comparação nem como congelar o relógio."
+    },
+    {
+      "test_id": "C05-TC07",
+      "objective": "Verificar que o criador pode alterar o status de TODO para IN_PROGRESS e que o novo status é persistido.",
+      "preconditions": "Tarefa existente em TODO, criada pelo usuário autenticado.",
+      "inputs": "Status IN_PROGRESS.",
+      "steps": [
+        "Autenticar como criador.",
+        "Solicitar a atualização do status para IN_PROGRESS.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A API aceita a alteração e a tarefa consultada apresenta status IN_PROGRESS.",
+      "requirement_reference": "RF19 / B37: \"Given uma tarefa em TODO e seu criador autenticado When o criador atualiza o status para IN_PROGRESS Then a API aceita a alteração e persiste IN_PROGRESS.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, método, payload de edição, nome do campo de status, código HTTP de sucesso nem a forma de consultar a tarefa."
+    },
+    {
+      "test_id": "C05-TC08",
+      "objective": "Verificar que o status DONE, também reconhecido pelo sistema, é aceito pelo criador.",
+      "preconditions": "Tarefa existente em TODO ou IN_PROGRESS, criada pelo usuário autenticado.",
+      "inputs": "Status DONE.",
+      "steps": [
+        "Autenticar como criador.",
+        "Solicitar a atualização do status para DONE.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A API aceita a alteração e persiste DONE. O documento não lista restrições de transição entre estados.",
+      "requirement_reference": "RF19: \"permitir alterar o status para um estado reconhecido pelo sistema\"; Decisões de aceite C05: \"Os estados permitidos são TODO, IN_PROGRESS e DONE.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, payload, nome do campo de status nem código HTTP de sucesso. Não há critério de aceite explícito para DONE; este caso deriva de RF19 e das decisões de aceite."
+    },
+    {
+      "test_id": "C05-TC09",
+      "objective": "Verificar que um status fora de TODO, IN_PROGRESS e DONE é recusado com HTTP 422 e o status anterior é preservado.",
+      "preconditions": "Tarefa existente com status conhecido (por exemplo TODO), criada pelo usuário autenticado.",
+      "inputs": "Status \"CANCELLED\" (valor fora do conjunto permitido).",
+      "steps": [
+        "Autenticar como criador.",
+        "Solicitar a alteração do status para CANCELLED.",
+        "Verificar a resposta.",
+        "Consultar a tarefa."
+      ],
+      "expected_result": "A API retorna HTTP 422 e o status da tarefa permanece o anterior (TODO).",
+      "requirement_reference": "RF19 / B38: \"um status fora de TODO, IN_PROGRESS ou DONE When o criador solicita a alteração de status Then a API retorna HTTP 422 e preserva o status anterior.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, payload, nome do campo de status nem formato do corpo de erro. Sensibilidade a maiúsculas e minúsculas e valores vazios ou nulos também não são especificados."
+    },
+    {
+      "test_id": "C05-TC10",
+      "objective": "Verificar que tarefa com prazo vencido e status TODO é identificada como atrasada (overdue=true) e consta na consulta de atrasadas.",
+      "preconditions": "Tarefa consultável (não excluída) com prazo anterior a 2026-10-15T12:00:00Z (por exemplo 2026-10-14T12:00:00Z) e status TODO. A forma de obter uma tarefa com prazo já vencido não é especificada, pois a criação recusa prazos passados.",
+      "inputs": "Horário atual da API 2026-10-15T12:00:00Z. Tarefa com prazo 2026-10-14T12:00:00Z e status TODO.",
+      "steps": [
+        "Preparar a tarefa e o relógio da API.",
+        "Consultar a tarefa ou avaliar seu atraso.",
+        "Executar a consulta de tarefas atrasadas."
+      ],
+      "expected_result": "O resultado da avaliação é overdue=true e a tarefa é elegível para a consulta de atrasadas, ou seja, aparece no resultado dela.",
+      "requirement_reference": "RF20 / B39: \"prazo anterior ao horário atual e status TODO ou IN_PROGRESS ... Then o resultado é overdue=true e a tarefa é elegível para a consulta de atrasadas.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define o endpoint da consulta de atrasadas, o local onde o campo overdue é exposto, o payload da resposta nem como criar uma tarefa já vencida ou controlar o relógio."
+    },
+    {
+      "test_id": "C05-TC11",
+      "objective": "Verificar que tarefa com prazo vencido e status IN_PROGRESS é identificada como atrasada e consta na consulta de atrasadas.",
+      "preconditions": "Tarefa consultável com prazo 2026-10-14T12:00:00Z e status IN_PROGRESS. Horário atual da API 2026-10-15T12:00:00Z.",
+      "inputs": "Tarefa com prazo anterior ao horário atual e status IN_PROGRESS.",
+      "steps": [
+        "Preparar a tarefa e o relógio da API.",
+        "Consultar a tarefa ou avaliar seu atraso.",
+        "Executar a consulta de tarefas atrasadas."
+      ],
+      "expected_result": "overdue=true e a tarefa aparece na consulta de atrasadas.",
+      "requirement_reference": "RF20 / B39 e Decisões de aceite C05: \"Uma tarefa só é atrasada quando o prazo é anterior ao horário atual e seu status difere de DONE.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Mesmas lacunas do C05-TC10: endpoint da consulta, campo overdue, payload, criação de tarefa vencida e controle do relógio."
+    },
+    {
+      "test_id": "C05-TC12",
+      "objective": "Verificar que tarefa com prazo vencido e status DONE não é atrasada e não consta na consulta de atrasadas.",
+      "preconditions": "Tarefa consultável com prazo 2026-10-14T12:00:00Z e status DONE. Horário atual da API 2026-10-15T12:00:00Z.",
+      "inputs": "Tarefa com prazo anterior ao horário atual e status DONE.",
+      "steps": [
+        "Preparar a tarefa e o relógio da API.",
+        "Consultar a tarefa ou avaliar seu atraso.",
+        "Executar a consulta de tarefas atrasadas."
+      ],
+      "expected_result": "overdue=false e a tarefa não aparece na consulta de atrasadas.",
+      "requirement_reference": "RF20 / B40: \"prazo anterior ao horário atual e status DONE ... Then o resultado é overdue=false e a tarefa fica fora da consulta de atrasadas.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define o endpoint da consulta de atrasadas, o campo overdue no payload, como obter tarefa vencida nem como controlar o relógio."
+    },
+    {
+      "test_id": "C05-TC13",
+      "objective": "Verificar o valor-limite do atraso: tarefa com prazo exatamente igual ao horário atual e status não concluído não é atrasada.",
+      "preconditions": "Tarefa consultável com prazo 2026-10-15T12:00:00Z e status TODO. Horário atual da API congelado em 2026-10-15T12:00:00Z.",
+      "inputs": "Prazo igual ao horário atual; status TODO.",
+      "steps": [
+        "Criar a tarefa com prazo 2026-10-15T12:00:00Z (aceito conforme B34) com o relógio congelado nesse instante.",
+        "Avaliar o atraso e executar a consulta de atrasadas com o relógio ainda em 2026-10-15T12:00:00Z."
+      ],
+      "expected_result": "overdue=false e a tarefa não aparece na consulta de atrasadas, pois o prazo não é anterior ao horário atual.",
+      "requirement_reference": "Decisões de aceite C05: \"Uma tarefa só é atrasada quando o prazo é anterior ao horário atual e seu status difere de DONE.\" e \"O prazo pode ser igual ao horário atual da API.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint, campo overdue nem mecanismo de congelamento do relógio. Não há critério de aceite numerado para este limite; ele é inferido da decisão de aceite."
+    },
+    {
+      "test_id": "C05-TC14",
+      "objective": "Verificar que tarefa com prazo futuro e status não concluído não é atrasada.",
+      "preconditions": "Tarefa consultável com prazo 2026-10-16T12:00:00Z e status TODO ou IN_PROGRESS. Horário atual da API 2026-10-15T12:00:00Z.",
+      "inputs": "Prazo posterior ao horário atual.",
+      "steps": [
+        "Criar a tarefa com prazo futuro.",
+        "Avaliar o atraso e executar a consulta de atrasadas."
+      ],
+      "expected_result": "overdue=false e a tarefa não aparece na consulta de atrasadas.",
+      "requirement_reference": "Decisões de aceite C05: \"Uma tarefa só é atrasada quando o prazo é anterior ao horário atual e seu status difere de DONE.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint da consulta de atrasadas, campo overdue ou payload. Não há critério de aceite numerado para este caso; ele é derivado da decisão de aceite."
+    },
+    {
+      "test_id": "C05-TC15",
+      "objective": "Verificar que concluir (DONE) uma tarefa atrasada a remove da condição de atraso.",
+      "preconditions": "Tarefa consultável com prazo 2026-10-14T12:00:00Z e status IN_PROGRESS (overdue=true). Horário atual da API 2026-10-15T12:00:00Z. Criador autenticado.",
+      "inputs": "Atualização de status para DONE.",
+      "steps": [
+        "Confirmar que a tarefa consta como atrasada.",
+        "Como criador, alterar o status para DONE.",
+        "Avaliar novamente o atraso e executar a consulta de atrasadas."
+      ],
+      "expected_result": "Após a alteração, overdue=false e a tarefa não aparece na consulta de atrasadas.",
+      "requirement_reference": "RF19, RF20, B40 e Decisões de aceite C05 (atrasada somente se o status difere de DONE).",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoints, payloads, campo overdue nem como criar uma tarefa já vencida. Não há critério de aceite numerado para este fluxo combinado."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "O documento não define nenhum endpoint, método HTTP, URL, formato de payload de requisição ou resposta, nome dos campos (prazo, status, overdue) nem formato do token no cabeçalho. Por isso nenhum caso é automatizável sem inventar contrato.",
+    "O formato do prazo não é especificado. Só o horário fixo 2026-10-15T12:00:00Z (ISO 8601 com Z) aparece como referência. Não se sabe se outros formatos ou fusos são aceitos nem como são tratados.",
+    "O mecanismo para fixar ou controlar o relógio da API em 2026-10-15T12:00:00Z nos testes (configuração, cabeçalho, relógio injetável) não é descrito.",
+    "A precisão temporal da comparação do prazo com o horário atual (segundos, milissegundos) não é definida. Isso afeta os valores-limite de B34, B36 e do atraso.",
+    "Não há descrição de como obter uma tarefa com prazo já vencido, já que a criação e a atualização recusam prazos anteriores ao horário atual. Os pré-requisitos de B39 e B40 dependem de avanço do relógio ou de carga de dados não especificados.",
+    "A consulta de tarefas atrasadas é citada em B39 e B40, mas seu endpoint, parâmetros e formato de resposta não são especificados. Também não se sabe onde o campo overdue é exposto nem se a consulta é restrita ao usuário autenticado, criador ou responsável.",
+    "O comportamento de tarefa sem prazo na avaliação de atraso não é especificado. Também não se sabe se o prazo é obrigatório ou opcional.",
+    "Não há regra sobre se tarefas excluídas logicamente aparecem na consulta de atrasadas. O documento diz apenas que consultas padrão omitem tarefas excluídas e usa o termo \"consultável\" em B39 e B40.",
+    "Não há regra sobre transições de status permitidas (por exemplo DONE para TODO) nem sobre a alteração de status para o mesmo valor atual.",
+    "Não é especificada a sensibilidade a maiúsculas e minúsculas do status (por exemplo \"done\"), nem o tratamento de status vazio ou nulo.",
+    "Não é especificado se, em B36 (criação com prazo inválido), a tarefa é criada sem prazo ou se a criação é totalmente recusada. Só se afirma que o prazo inválido não é armazenado.",
+    "O código HTTP de sucesso para criação e atualização (B33, B34, B35, B37) não é especificado. O formato do corpo de erro HTTP 422 também não, e não há código de erro específico para prazo ou status inválido.",
+    "Não há critério sobre quem pode alterar status ou prazo além do criador. Em C04, só a edição é restrita ao criador (HTTP 403). Se alterar status ou prazo equivale a edição é inferência não confirmada, e este caso não foi testado.",
+    "O critério B36 mistura criação e atualização num só critério. Os casos C05-TC04 e C05-TC05 os separam para rastreabilidade, sem acrescentar regras."
+  ]
+}

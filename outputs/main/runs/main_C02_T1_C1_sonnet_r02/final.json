@@ -1,0 +1,116 @@
+{
+  "scenario_id": "C02",
+  "test_cases": [
+    {
+      "test_id": "C02-TC01",
+      "objective": "Verificar que o login com e-mail e senha de uma conta existente é aceito e devolve um token para uso continuado da API.",
+      "preconditions": "Existe uma conta cadastrada (cadastro é pré-condição, vem do cenário de cadastro; não é testado aqui) com e-mail e senha conhecidos. Senha com pelo menos 8 caracteres.",
+      "inputs": "E-mail e senha corretos da conta cadastrada.",
+      "steps": [
+        "Enviar a requisição de login com o e-mail e a senha corretos.",
+        "Verificar que o acesso foi concedido.",
+        "Verificar que a resposta contém um token."
+      ],
+      "expected_result": "As credenciais batem e o sistema devolve um token que a pessoa usa para continuar usando a API. O documento não define status HTTP, nome do campo do token, formato do token nem demais campos da resposta.",
+      "requirement_reference": "Sessão 2: \"eu entro com o e-mail e a senha da conta? - Isso. Se baterem, devolve um token pra pessoa continuar usando a API.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não especifica o endpoint de login, o método HTTP, o formato do payload (nomes dos campos), o status de sucesso nem o campo que carrega o token. O cadastro prévio também não tem contrato definido."
+    },
+    {
+      "test_id": "C02-TC02",
+      "objective": "Verificar que login com senha incorreta para um e-mail existente não concede acesso.",
+      "preconditions": "Existe uma conta cadastrada com e-mail e senha conhecidos.",
+      "inputs": "E-mail correto da conta e uma senha diferente da cadastrada.",
+      "steps": [
+        "Enviar a requisição de login com o e-mail correto e a senha errada.",
+        "Verificar que o acesso não foi concedido.",
+        "Verificar que nenhum token foi devolvido."
+      ],
+      "expected_result": "O acesso é negado (\"não entra\") e nenhum token é emitido. Status HTTP, código e mensagem de erro não estão determinados no documento.",
+      "requirement_reference": "Sessão 2: \"Se as credenciais estiverem erradas, não entra.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam endpoint, formato de payload e o status/código/corpo de erro esperado para credenciais inválidas."
+    },
+    {
+      "test_id": "C02-TC03",
+      "objective": "Verificar que login com e-mail não cadastrado não concede acesso.",
+      "preconditions": "Nenhuma conta existe para o e-mail utilizado.",
+      "inputs": "Um e-mail em formato válido que não está cadastrado e uma senha qualquer com pelo menos 8 caracteres.",
+      "steps": [
+        "Enviar a requisição de login com o e-mail não cadastrado e a senha.",
+        "Verificar que o acesso não foi concedido e que não há token na resposta."
+      ],
+      "expected_result": "O acesso é negado, por interpretação de \"credenciais erradas\" (o documento não trata explicitamente o e-mail inexistente). Se a resposta deve ser igual à de senha errada, o documento não determina. Status, código e mensagem não estão determinados.",
+      "requirement_reference": "Sessão 2: \"Se as credenciais estiverem erradas, não entra.\" (aplicação a e-mail inexistente é interpretação).",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Faltam contrato do login e resposta de erro. O documento também não diz explicitamente que e-mail inexistente conta como credencial errada."
+    },
+    {
+      "test_id": "C02-TC04",
+      "objective": "Verificar que o token obtido no login permite acessar uma rota de tarefa protegida.",
+      "preconditions": "Usuário cadastrado e autenticado, com token válido obtido no login.",
+      "inputs": "Token válido; uma chamada a uma rota de tarefa (ex.: criação ou listagem) que o documento define como protegida.",
+      "steps": [
+        "Fazer login e obter o token.",
+        "Chamar uma rota de tarefa enviando o token.",
+        "Verificar que a chamada não é bloqueada por falta de autenticação."
+      ],
+      "expected_result": "A chamada não é rejeitada por autenticação, pois o token serve para \"continuar usando a API\". O resultado funcional da operação em si pertence a outros cenários e não está determinado aqui.",
+      "requirement_reference": "Sessão 2: \"devolve um token pra pessoa continuar usando a API\"; \"Essas rotas precisam de autenticação.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define como o token é enviado (cabeçalho, esquema, cookie), nem os endpoints das rotas de tarefa, nem o contrato de requisição e resposta."
+    },
+    {
+      "test_id": "C02-TC05",
+      "objective": "Verificar que chamadas às rotas de tarefa sem autenticação são bloqueadas.",
+      "preconditions": "Nenhuma credencial/token é enviado na requisição. Rotas de tarefa existem (criação, edição, exclusão, consulta).",
+      "inputs": "Requisições às rotas de tarefa sem qualquer informação de autenticação.",
+      "steps": [
+        "Para cada rota de tarefa, enviar a requisição sem autenticação.",
+        "Verificar que a requisição não é processada.",
+        "Verificar que nenhuma tarefa é criada, alterada ou excluída."
+      ],
+      "expected_result": "A chamada \"não pode passar\"; as rotas de tarefa exigem autenticação. Status HTTP (ex.: código específico) e corpo do erro não estão determinados no documento.",
+      "requirement_reference": "Sessão 2: \"E se eu pegar uma chamada de tarefa e fizer direto, sem estar logada? - Não pode passar. Essas rotas precisam de autenticação.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há endpoints, métodos nem payloads das rotas de tarefa no documento, nem a lista exata de rotas protegidas, nem o status de rejeição."
+    },
+    {
+      "test_id": "C02-TC06",
+      "objective": "Verificar que após o logout o token anteriormente usado não permite mais acesso.",
+      "preconditions": "Usuário cadastrado, autenticado, com token válido que funcionou numa rota protegida antes do logout.",
+      "inputs": "O mesmo token usado antes do logout.",
+      "steps": [
+        "Fazer login e obter o token.",
+        "Executar a operação de logout com esse token.",
+        "Reenviar o mesmo token em uma rota protegida de tarefa.",
+        "Verificar que o acesso não é concedido."
+      ],
+      "expected_result": "O logout encerra a sessão e o token anterior \"não era pra continuar entrando\": a requisição com o token antigo é rejeitada. Status e corpo do erro, assim como o status do próprio logout, não estão determinados.",
+      "requirement_reference": "Sessão 2: \"sair da conta tem que encerrar a sessão mesmo, né? Se eu mandar de novo o que eu usava antes, não era pra continuar entrando. - Isso.\"",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define o endpoint/método de logout, como o token é enviado, as rotas protegidas concretas nem os status de resposta."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "Não há endpoints, métodos HTTP, URL base ou versionamento para login, logout e rotas de tarefa.",
+    "Não há formato de payload do login (nomes dos campos de e-mail e senha) nem formato da resposta (campo do token, tipo, estrutura).",
+    "Não está especificado como o token é transmitido nas requisições autenticadas (cabeçalho, esquema, cookie).",
+    "Não há status HTTP, códigos ou mensagens de erro para credenciais inválidas, ausência de autenticação ou token invalidado.",
+    "Não está dito se e-mail inexistente e senha incorreta devem ter respostas idênticas.",
+    "Não está definido o contrato do logout (endpoint, resposta, se exige token, o que ocorre ao repetir o logout ou com token já invalidado).",
+    "Não há regra de expiração/validade do token, nem de tokens malformados, forjados ou adulterados em rotas protegidas; só se cobre ausência de login e reuso após logout.",
+    "Não há lista exata das rotas de tarefa protegidas; o texto cita genericamente \"essas rotas\" (chamada de tarefa).",
+    "Não está dito se o login valida o formato do e-mail ou o tamanho mínimo da senha, nem o comportamento com campos ausentes ou vazios. Os requisitos de formato e de mínimo de 8 caracteres são citados só no cadastro.",
+    "Não está especificado se o login é sensível a maiúsculas e minúsculas no e-mail, nem se há limite de tentativas ou bloqueio de conta.",
+    "Não está dito se o logout invalida só o token usado ou todas as sessões do usuário, nem se um novo login após o logout gera um token diferente ou simultâneo.",
+    "Não há credenciais ou dados de teste fornecidos; o cadastro, necessário como pré-condição, não tem contrato definido, o que impede automatizar qualquer caso sem inventar interfaces."
+  ]
+}

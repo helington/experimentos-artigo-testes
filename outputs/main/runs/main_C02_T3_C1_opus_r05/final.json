@@ -1,0 +1,184 @@
+{
+  "scenario_id": "C02",
+  "test_cases": [
+    {
+      "test_id": "TC-C02-01",
+      "objective": "Verificar que o login com credenciais corretas de uma conta existente emite um token de sessão opaco e revogável, válido por 60 minutos.",
+      "preconditions": "Existe uma conta cadastrada (dependência de C01/RF01-B01) com e-mail e senha conhecidos.",
+      "inputs": "E-mail da conta existente; senha correta da conta (ex.: conta criada com nome 'Usuario Teste', e-mail 'usuario.c02@example.com', senha 'SenhaValida1').",
+      "steps": [
+        "Garantir que a conta existe (cadastrar via C01 se necessário).",
+        "Solicitar o login informando o e-mail e a senha corretos.",
+        "Inspecionar a resposta quanto à presença de um token.",
+        "Usar o token emitido para chamar uma rota protegida dentro do período de validade."
+      ],
+      "expected_result": "A API emite um token de sessão opaco e revogável com validade de 60 minutos; o token permite acesso a rotas protegidas enquanto válido. O código HTTP de sucesso, o formato da resposta e o campo que contém o token NÃO estão determinados no documento.",
+      "requirement_reference": "RF05 / B09; Decisões de aceite C02: 'Emitir token opaco revogável válido por 60 minutos.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "O documento não define endpoint de login, método HTTP, formato do payload (nomes dos campos de e-mail e senha), código HTTP de sucesso nem o campo da resposta que contém o token. Também não define uma rota protegida concreta para validar o token."
+    },
+    {
+      "test_id": "TC-C02-02",
+      "objective": "Verificar que o login com senha não vazia incorreta para conta existente é rejeitado com HTTP 401 sem emissão de token.",
+      "preconditions": "Existe uma conta cadastrada com e-mail e senha conhecidos.",
+      "inputs": "E-mail da conta existente; senha não vazia diferente da correta (ex.: 'SenhaErrada9').",
+      "steps": [
+        "Garantir que a conta existe.",
+        "Solicitar o login com o e-mail da conta e a senha incorreta não vazia.",
+        "Verificar o código HTTP e a ausência de token na resposta."
+      ],
+      "expected_result": "A API retorna HTTP 401 e não emite token. Corpo de erro/mensagem não determinado pelo documento.",
+      "requirement_reference": "RF05 / B10; RF06",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint de login, método e formato do payload não especificados; também não é especificado como verificar 'sem emitir token' (estrutura da resposta)."
+    },
+    {
+      "test_id": "TC-C02-03",
+      "objective": "Verificar que o login com e-mail em formato válido que não pertence a nenhuma conta é rejeitado com HTTP 401 sem emissão de token.",
+      "preconditions": "O e-mail utilizado não está cadastrado no sistema.",
+      "inputs": "E-mail em formato válido não cadastrado (ex.: 'inexistente.c02@example.com'); senha não vazia (ex.: 'QualquerSenha1').",
+      "steps": [
+        "Garantir que não existe conta com o e-mail informado.",
+        "Solicitar o login com esse e-mail e a senha não vazia.",
+        "Verificar o código HTTP e a ausência de token."
+      ],
+      "expected_result": "A API retorna HTTP 401 e não emite token.",
+      "requirement_reference": "RF06 / B11",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint de login, método e formato do payload não especificados; não há meio documentado para garantir a inexistência da conta além de usar um e-mail aleatório."
+    },
+    {
+      "test_id": "TC-C02-04",
+      "objective": "Verificar que o login com e-mail conhecido e campo de senha vazio é recusado por validação com HTTP 422 sem emissão de token.",
+      "preconditions": "Existe uma conta cadastrada com e-mail conhecido.",
+      "inputs": "E-mail da conta existente; senha vazia ('').",
+      "steps": [
+        "Garantir que a conta existe.",
+        "Solicitar o login com o e-mail conhecido e o campo de senha vazio.",
+        "Verificar o código HTTP e a ausência de token."
+      ],
+      "expected_result": "A API recusa a requisição por validação com HTTP 422 e não emite token. Código de erro específico/mensagem não determinados pelo documento.",
+      "requirement_reference": "RF06 / B12",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint de login, método e formato do payload não especificados; não está definido se 'campo vazio' significa string vazia, campo ausente ou nulo."
+    },
+    {
+      "test_id": "TC-C02-05",
+      "objective": "Verificar que o logout com um token válido encerra a sessão e invalida o token imediatamente.",
+      "preconditions": "Existe uma conta e uma sessão ativa obtida por login bem-sucedido (token válido).",
+      "inputs": "Token válido emitido no login.",
+      "steps": [
+        "Realizar login e obter um token válido.",
+        "Confirmar que o token dá acesso a uma rota protegida.",
+        "Solicitar o logout usando esse token.",
+        "Imediatamente após o logout, usar o mesmo token em uma rota protegida."
+      ],
+      "expected_result": "A sessão é encerrada e o token é invalidado imediatamente; o uso subsequente do token em rota protegida retorna HTTP 401. O código HTTP/resposta da própria operação de logout NÃO está determinado no documento.",
+      "requirement_reference": "RF07 / B13; Decisões de aceite C02: 'O logout invalida o token imediatamente.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoint de logout, método, forma de envio do token (cabeçalho/esquema) e resposta de sucesso do logout não especificados; nenhuma rota protegida concreta é definida."
+    },
+    {
+      "test_id": "TC-C02-06",
+      "objective": "Verificar que um token invalidado por logout não concede acesso a rota protegida (HTTP 401).",
+      "preconditions": "Existe um token que foi invalidado por logout.",
+      "inputs": "Token revogado por logout.",
+      "steps": [
+        "Realizar login e obter token.",
+        "Realizar logout com o token.",
+        "Chamar uma rota protegida usando o token revogado.",
+        "Verificar que a operação não foi executada."
+      ],
+      "expected_result": "A API retorna HTTP 401 e não concede acesso nem executa a operação.",
+      "requirement_reference": "RF07 / B14; Decisões de aceite C02: 'Rotas protegidas retornam HTTP 401 para token ... revogado.'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Endpoints de login/logout, forma de envio do token e rota protegida concreta não especificados no documento."
+    },
+    {
+      "test_id": "TC-C02-07",
+      "objective": "Verificar que um token válido com permissão para a operação concede acesso à rota protegida.",
+      "preconditions": "Usuário autenticado com token válido (não expirado, não revogado) e com permissão para a operação escolhida (ex.: criar tarefa, C03/RF09, operação de usuário autenticado).",
+      "inputs": "Token válido; dados válidos para a operação protegida (ex.: tarefa com título 'Tarefa C02').",
+      "steps": [
+        "Realizar login e obter token válido.",
+        "Chamar uma rota protegida para a qual o usuário tem permissão, enviando o token.",
+        "Verificar que a operação foi executada."
+      ],
+      "expected_result": "A API permite o acesso à operação. O código HTTP e a resposta dependem da operação e não são definidos no documento.",
+      "requirement_reference": "RF08 / B15",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há rota protegida, método, forma de envio do token nem resposta de sucesso especificados no documento."
+    },
+    {
+      "test_id": "TC-C02-08",
+      "objective": "Verificar que uma requisição sem token a uma rota protegida é rejeitada com HTTP 401 sem executar a operação.",
+      "preconditions": "Nenhuma credencial enviada na requisição.",
+      "inputs": "Requisição a rota protegida sem token; dados válidos para a operação (ex.: criação de tarefa).",
+      "steps": [
+        "Chamar uma rota protegida sem enviar token.",
+        "Verificar o código HTTP.",
+        "Verificar (por meio autenticado) que a operação não foi executada (ex.: nenhuma tarefa criada)."
+      ],
+      "expected_result": "A API retorna HTTP 401 sem executar a operação.",
+      "requirement_reference": "RF08 / B16; Decisões de aceite C02: 'HTTP 401 para token ausente'",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Nenhuma rota protegida concreta é especificada; não há meio documentado para verificar que a operação não foi executada."
+    },
+    {
+      "test_id": "TC-C02-09",
+      "objective": "Verificar que uma rota protegida retorna HTTP 401 para um token inválido (não emitido pelo sistema).",
+      "preconditions": "Nenhuma.",
+      "inputs": "Valor arbitrário de token não emitido pelo sistema (ex.: 'token-invalido-c02-0000').",
+      "steps": [
+        "Chamar uma rota protegida enviando o token inválido.",
+        "Verificar o código HTTP e que a operação não foi executada."
+      ],
+      "expected_result": "A API retorna HTTP 401 e não concede acesso.",
+      "requirement_reference": "Decisões de aceite C02: 'Rotas protegidas retornam HTTP 401 para token ... inválido'; RF08",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Forma de envio do token (cabeçalho/esquema) e rota protegida concreta não especificadas."
+    },
+    {
+      "test_id": "TC-C02-10",
+      "objective": "Verificar que uma rota protegida retorna HTTP 401 para um token expirado (após 60 minutos da emissão).",
+      "preconditions": "Token emitido por login há mais de 60 minutos, sem logout.",
+      "inputs": "Token expirado.",
+      "steps": [
+        "Realizar login e obter token.",
+        "Fazer o tempo avançar além de 60 minutos desde a emissão (aguardar ou controlar o relógio da API).",
+        "Chamar uma rota protegida com o token.",
+        "Verificar o código HTTP."
+      ],
+      "expected_result": "A API retorna HTTP 401 e não concede acesso. O comportamento no instante exato de 60 minutos (limite inclusivo/exclusivo) NÃO está determinado no documento.",
+      "requirement_reference": "Decisões de aceite C02: 'token ... válido por 60 minutos' e 'HTTP 401 para token ... expirado'; B09",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há mecanismo documentado para controlar o relógio da API ou forçar a expiração; aguardar 60 minutos reais é impraticável. Também faltam endpoints e forma de envio do token."
+    }
+  ],
+  "automation_files": [],
+  "gaps": [
+    "Não há endpoints definidos para login, logout nem para nenhuma rota protegida (caminho, método HTTP), o que impede a automação de todos os casos.",
+    "Formato do payload de login não especificado (nomes dos campos de e-mail e senha, content-type).",
+    "Código HTTP de sucesso do login e estrutura da resposta (campo que contém o token, se expõe tempo de expiração) não especificados.",
+    "Forma de transporte do token nas requisições protegidas (cabeçalho, esquema como Bearer, cookie) não especificada.",
+    "Código HTTP e resposta da operação de logout não especificados; comportamento de logout sem token, com token inválido ou já revogado não definido.",
+    "Comportamento no limite exato de 60 minutos (token válido ou expirado no instante 60:00) não definido; não há mecanismo documentado para controlar o relógio da API em testes de expiração (o horário fixo 2026-10-15T12:00:00Z refere-se apenas a critérios de prazo de C05).",
+    "'Token opaco' não tem critério verificável definido (ex.: formato, ausência de conteúdo decodificável).",
+    "Não está definido se a comparação de e-mail no login ignora maiúsculas/minúsculas (definido apenas para cadastro em C01).",
+    "Não está definido o comportamento para login com e-mail vazio, malformado ou ausente, nem com senha ausente/nula (B12 cobre apenas senha vazia com e-mail conhecido).",
+    "Não há código de erro ou mensagem especificados para respostas 401/422 do login.",
+    "Não está definido se múltiplas sessões simultâneas são permitidas nem se o logout de um token afeta outros tokens do mesmo usuário.",
+    "Não está definido se o token é renovado/estendido por uso (expiração deslizante) ou se a validade é fixa a partir da emissão.",
+    "Não há meio documentado para verificar que uma operação 'não foi executada' em respostas 401, pois nenhuma rota protegida concreta é especificada em C02."
+  ]
+}

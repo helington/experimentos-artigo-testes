@@ -1,0 +1,269 @@
+Você é um agente gerador de casos de teste participando de um estudo empírico controlado.
+
+OBJETIVO
+Produza uma suíte de testes APENAS para o cenário funcional C04 — Atribuição e permissões, fundamentada exclusivamente no documento de requisitos fornecido nesta execução.
+
+CONDIÇÃO EXPERIMENTAL — SEM CODEBASE
+O diretório de trabalho está intencionalmente vazio: não há aplicação, scaffold, código-fonte, documentação técnica adicional, testes existentes nem contratos de API independentes do documento. A ausência desses artefatos é parte do experimento. Não tente localizar, baixar, reconstruir ou implementar a aplicação. Não trate suposições sobre interfaces como fatos.
+
+REGRAS
+1. Use somente o documento abaixo como fonte de regras funcionais e, quando houver, contratos técnicos. Não recorra a conhecimentos externos, convenções de mercado, memória, experiências anteriores ou outras execuções para completar requisitos.
+2. Restrinja a suíte ao cenário C04 — Atribuição e permissões. Use as informações de outros cenários apenas quando forem explicitamente necessárias como pré-condições ou dependências do cenário solicitado; não gere testes próprios para eles.
+3. Não invente funcionalidades, valores-limite, mensagens, códigos de erro, endpoints, formatos de payload, credenciais, estados ou resultados esperados. Quando faltar informação, explicite a lacuna. Não presuma que um comportamento plausível seja obrigatório.
+4. Produza casos descritivos mesmo quando sua automatização não for viável. Para cada caso, informe ID, objetivo, pré-condições, entradas, passos, resultado esperado e referência textual ao trecho do documento, quando identificável. Se o resultado esperado não estiver determinado, declare isso expressamente no campo expected_result.
+5. Produza arquivos de testes em TypeScript/Vitest orientados à API apenas para os casos cujo contrato de interação necessário esteja suficientemente especificado no documento. É permitido definir dados de teste concretos que satisfaçam condições explícitas, sem criar novas regras. Não invente endpoints ou contratos ausentes para tornar o teste executável.
+6. Para cada caso, defina automatable=true somente quando houver dados suficientes para escrever uma verificação automatizada sem presumir o comportamento ou a interface. Caso contrário, defina automatable=false, deixe automation_file vazio e explique em automation_limitation o que falta. Casos não automatizáveis continuam na lista test_cases.
+7. Se houver arquivos automatizados, retorne seu caminho relativo e código-fonte integral em automation_files. Cada automation_file indicado por um caso deve corresponder a um arquivo dessa lista. Não gere arquivos de implementação, servidor, mock da aplicação ou configurações que simulem regras de negócio.
+8. Não edite nem crie arquivos no diretório de trabalho, não execute testes e não instale dependências. Não use rede, ferramentas de busca, repositórios remotos ou material não fornecido. Entregue tudo exclusivamente na resposta JSON.
+9. Registre em gaps as lacunas relevantes para especificar ou automatizar testes. Não inclua o oráculo de avaliação ou qualquer informação sobre ele.
+10. Não otimize para uma quantidade predeterminada de testes. Prefira casos distintos e justificáveis; evite redundância meramente para aumentar o total.
+
+CENÁRIO ALVO: C04 — Atribuição e permissões
+FRAMEWORK PARA ARTEFATOS AUTOMATIZÁVEIS: Vitest + TypeScript
+TRATAMENTO RECEBIDO: T3
+
+DOCUMENTO DE REQUISITOS
+----- INÍCIO DO DOCUMENTO -----
+Requisitos com critérios de aceite
+C01 - Cadastro de usuários
+Decisões de aceite • Exigir nome preenchido, comparar e-mails sem distinguir maiúsculas
+de minúsculas e usar HTTP 409 para duplicidade. Usar HTTP 422 para erros de validação e
+PASSWORD_TOO_SHORT para senha abaixo do mínimo.
+RF01 - Cadastrar usuário
+O sistema deve cadastrar usuários com nome, e-mail e senha.
+B01 • Critério de aceite
+Given dados válidos de nome, e-mail e senha
+When a pessoa solicita o cadastro
+Then a conta é criada.
+B02 • Critério de aceite
+Given um pedido de cadastro válido nos demais campos e nome vazio
+When a pessoa solicita o cadastro
+Then a API recusa o cadastro com HTTP 422 e não cria a conta.
+RF02 - Impedir duplicidade de e-mail
+O sistema deve impedir o cadastro quando o e-mail já estiver em uso.
+B03 • Critério de aceite
+Given um e-mail válido ainda não cadastrado e os demais dados válidos
+When a pessoa solicita o cadastro
+Then a conta é criada.
+B04 • Critério de aceite
+Given uma conta existente e um pedido válido com o mesmo e-mail, inclusive com
+diferença apenas de maiúsculas e minúsculas
+When a pessoa solicita o cadastro
+Then a API retorna HTTP 409 e não cria outra conta.
+RF03 - Validar formato de e-mail
+O sistema deve exigir um endereço de e-mail em formato válido no cadastro.
+B05 • Critério de aceite
+Given um e-mail livre em formato válido e os demais dados válidos
+When a pessoa solicita o cadastro
+Then a validação de e-mail é aprovada e a conta é criada.
+B06 • Critério de aceite
+Given um endereço malformado e os demais dados válidos
+When a pessoa solicita o cadastro
+Then a API retorna HTTP 422 e não cria a conta.
+RF04 - Exigir senha mínima
+O sistema deve exigir senha com pelo menos oito caracteres no cadastro.
+B07 • Critério de aceite
+Given dados válidos nos demais campos e uma senha com exatamente oito caracteres
+When a pessoa solicita o cadastro
+Then a senha é aceita e a conta é criada.
+B08 • Critério de aceite
+Given dados válidos nos demais campos e uma senha com sete caracteres
+When a pessoa solicita o cadastro
+Then a API retorna HTTP 422 com código PASSWORD_TOO_SHORT e não cria a conta.
+C02 - Autenticação
+Decisões de aceite • Emitir token opaco revogável válido por 60 minutos. O logout invalida o
+token imediatamente. Rotas protegidas retornam HTTP 401 para token ausente, inválido,
+expirado ou revogado.
+RF05 - Autenticar por credenciais
+O sistema deve permitir o login por e-mail e senha e fornecer um token quando ambos
+estiverem corretos.
+B09 • Critério de aceite
+Given uma conta existente e suas credenciais corretas
+When a pessoa solicita o login
+Then a API emite um token de sessão opaco e revogável com validade de 60 minutos.
+B10 • Critério de aceite
+Given uma conta existente e uma senha não vazia incorreta
+When a pessoa solicita o login
+Then a API retorna HTTP 401 sem emitir token.
+RF06 - Rejeitar credenciais inválidas
+O sistema deve recusar login com credenciais incorretas.
+B11 • Critério de aceite
+Given um e-mail em formato válido que não pertence a uma conta e uma senha não vazia
+When a pessoa solicita o login
+Then a API retorna HTTP 401 sem emitir token.
+B12 • Critério de aceite
+Given um e-mail conhecido e o campo de senha vazio
+When a pessoa solicita o login
+Then a API recusa a requisição por validação com HTTP 422 sem emitir token.
+RF07 - Encerrar sessão
+O sistema deve permitir que o usuário encerre a sessão e impedir a reutilização dessa
+sessão após o logout.
+B13 • Critério de aceite
+Given uma sessão ativa e um token válido
+When o usuário solicita o logout com esse token
+Then a sessão é encerrada e o token é invalidado imediatamente.
+B14 • Critério de aceite
+Given um token invalidado por logout
+When a pessoa usa o token para chamar uma rota protegida
+Then a API retorna HTTP 401 e não concede acesso.
+RF08 - Proteger rotas
+O sistema deve exigir autenticação para acessar rotas protegidas.
+B15 • Critério de aceite
+Given um token válido e permissão para a operação solicitada
+When o usuário chama uma rota protegida
+Then a API permite o acesso à operação.
+B16 • Critério de aceite
+Given uma requisição sem token
+When a pessoa chama uma rota protegida
+Then a API retorna HTTP 401 sem executar a operação.
+C03 - Gerenciamento de tarefas
+Decisões de aceite • A descrição é opcional. O título deve ter conteúdo após remover
+espaços das extremidades. A tarefa nasce em TODO. A edição é parcial e a exclusão é
+lógica. Consultas padrão omitem tarefas excluídas. IDs de tarefa inexistentes em edição e
+exclusão retornam HTTP 404.
+RF09 - Criar tarefa
+O sistema deve permitir que um usuário autenticado crie uma tarefa com título e descrição.
+B17 • Critério de aceite
+Given um usuário autenticado e dados válidos de título e descrição
+When o usuário cria uma tarefa
+Then a API persiste a tarefa com os dados enviados e status TODO.
+B18 • Critério de aceite
+Given um usuário autenticado com título válido e sem informar descrição
+When o usuário cria uma tarefa
+Then a API aceita a criação e persiste a tarefa em TODO.
+RF10 - Validar título
+O sistema deve exigir um título não vazio para criar uma tarefa.
+B19 • Critério de aceite
+Given um título com conteúdo após remover espaços nas extremidades e os demais dados
+válidos
+When o usuário autenticado cria uma tarefa
+Then o título é aceito e a tarefa é criada.
+B20 • Critério de aceite
+Given um título vazio ou composto apenas por espaços e os demais dados válidos
+When o usuário autenticado cria uma tarefa
+Then a API retorna HTTP 422 e não persiste a tarefa.
+RF11 - Editar tarefa
+O sistema deve permitir alterar uma tarefa existente.
+B21 • Critério de aceite
+Given uma tarefa existente, seu criador autenticado e um subconjunto válido de campos
+para edição
+When o criador envia a atualização
+Then a API altera os campos informados e preserva os demais.
+B22 • Critério de aceite
+Given um usuário autenticado e um identificador válido que não corresponde a uma tarefa
+When o usuário solicita a edição com dados válidos
+Then a API retorna HTTP 404 e não modifica tarefas.
+RF12 - Excluir tarefa
+O sistema deve permitir excluir uma tarefa existente.
+B23 • Critério de aceite
+Given uma tarefa existente e seu criador autenticado
+When o criador solicita a exclusão
+Then a API confirma a exclusão lógica e a tarefa deixa de aparecer nas listagens padrão.
+B24 • Critério de aceite
+Given um usuário autenticado e um identificador válido que não corresponde a uma tarefa
+When o usuário solicita a exclusão
+Then a API retorna HTTP 404 e não exclui tarefas.
+C04 - Atribuição e permissões
+Decisões de aceite • O criador pode editar, excluir e atribuir. O responsável atribuído pode
+consultar as suas tarefas. A API retorna HTTP 403 quando um usuário autenticado tenta
+executar uma operação para a qual não tem permissão, e HTTP 404 quando o destinatário
+da atribuição não existe.
+RF13 - Atribuir responsável
+O sistema deve permitir atribuir uma tarefa a um usuário existente e trocar o responsável.
+B25 • Critério de aceite
+Given uma tarefa sem responsável, seu criador autenticado e um usuário de destino
+existente
+When o criador atribui a tarefa ao usuário de destino
+Then a API salva o vínculo com o usuário indicado.
+B26 • Critério de aceite
+Given uma tarefa já atribuída, seu criador autenticado e outro usuário de destino existente
+When o criador troca o responsável
+Then a API substitui o vínculo anterior pelo novo.
+RF14 - Validar destinatário
+O sistema deve rejeitar a atribuição se o usuário de destino não existir.
+B27 • Critério de aceite
+Given uma tarefa existente, seu criador autenticado e um identificador de usuário existente
+When o criador solicita a atribuição para esse identificador
+Then a API aceita a atribuição.
+B28 • Critério de aceite
+Given uma tarefa existente, seu criador autenticado e um identificador válido de usuário
+inexistente
+When o criador solicita a atribuição
+Then a API retorna HTTP 404 e preserva o vínculo anterior, se houver.
+RF15 - Autorizar edição
+O sistema deve restringir a edição de tarefas ao criador.
+B29 • Critério de aceite
+Given uma tarefa existente e seu criador autenticado
+When o criador solicita uma edição válida
+Then a API autoriza a edição e aplica a mudança.
+B30 • Critério de aceite
+Given uma tarefa existente e um usuário autenticado que não é seu criador, inclusive se for
+o responsável atribuído
+When esse usuário solicita uma edição válida
+Then a API retorna HTTP 403 e preserva a tarefa.
+RF16 - Listar tarefas atribuídas
+O sistema deve listar as tarefas atribuídas ao usuário autenticado.
+B31 • Critério de aceite
+Given um usuário autenticado com tarefas atribuídas a ele e outras atribuídas a pessoas
+diferentes
+When o usuário consulta suas tarefas atribuídas
+Then a API retorna apenas as tarefas ativas atribuídas a ele.
+B32 • Critério de aceite
+Given um usuário autenticado sem tarefas ativas atribuídas a ele
+When o usuário consulta suas tarefas atribuídas
+Then a API retorna uma lista vazia.
+C05 - Prazos e status
+Decisões de aceite • O prazo pode ser igual ao horário atual da API. Use como horário fixo
+nos critérios de prazo 2026-10-15T12:00:00Z. Os estados permitidos são TODO,
+IN_PROGRESS e DONE. Uma tarefa só é atrasada quando o prazo é anterior ao horário
+atual e seu status difere de DONE.
+RF17 - Definir vencimento
+O sistema deve permitir definir um prazo de vencimento para uma tarefa.
+B33 • Critério de aceite
+Given um usuário autenticado, dados válidos para uma nova tarefa e prazo posterior ao
+horário atual da API
+When o usuário cria a tarefa com esse prazo
+Then a API aceita e armazena o prazo.
+B34 • Critério de aceite
+Given um usuário autenticado, dados válidos para uma nova tarefa e prazo exatamente
+igual ao horário atual da API
+When o usuário cria a tarefa com esse prazo
+Then a API aceita e armazena o prazo.
+RF18 - Validar vencimento
+O sistema deve recusar prazos anteriores ao momento atual.
+B35 • Critério de aceite
+Given uma tarefa existente, seu criador autenticado e um novo prazo futuro
+When o criador atualiza o prazo
+Then a API aceita e armazena o novo prazo.
+B36 • Critério de aceite
+Given uma requisição autorizada e válida nos demais campos com prazo anterior ao
+horário atual da API
+When o usuário tenta definir esse prazo ao criar ou atualizar a tarefa
+Then a API retorna HTTP 422 e não armazena o prazo inválido.
+RF19 - Alterar status
+O sistema deve permitir alterar o status para um estado reconhecido pelo sistema.
+B37 • Critério de aceite
+Given uma tarefa em TODO e seu criador autenticado
+When o criador atualiza o status para IN_PROGRESS
+Then a API aceita a alteração e persiste IN_PROGRESS.
+B38 • Critério de aceite
+Given uma tarefa existente, seu criador autenticado e um status fora de TODO,
+IN_PROGRESS ou DONE
+When o criador solicita a alteração de status
+Then a API retorna HTTP 422 e preserva o status anterior.
+RF20 - Identificar atraso
+O sistema deve identificar tarefas com prazo vencido que ainda não foram concluídas.
+B39 • Critério de aceite
+Given uma tarefa consultável com prazo anterior ao horário atual e status TODO ou
+IN_PROGRESS
+When a API avalia o atraso da tarefa
+Then o resultado é overdue=true e a tarefa é elegível para a consulta de atrasadas.
+B40 • Critério de aceite
+Given uma tarefa consultável com prazo anterior ao horário atual e status DONE
+When a API avalia o atraso da tarefa
+Then o resultado é overdue=false e a tarefa fica fora da consulta de atrasadas.
+
+----- FIM DO DOCUMENTO -----
+
+FORMATO DE ENTREGA
+Retorne exclusivamente um objeto JSON válido conforme o schema fornecido, com os campos scenario_id, test_cases, automation_files e gaps. Não acrescente texto fora do JSON. No campo scenario_id, use apenas o código C04. O schema determina os campos internos obrigatórios.
