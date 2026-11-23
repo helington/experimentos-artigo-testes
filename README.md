@@ -4,63 +4,88 @@ Quais comportamentos os testes gerados por IA conseguem verificar quando os
 requisitos vêm de uma entrevista? O que muda quando esses requisitos são
 organizados ou acompanhados de critérios de aceite? É isso que o estudo compara.
 
-Neste repositório ficam os scripts que rodam a coleta com Sol e Terra, guardam
-as respostas e preparam as fichas para avaliação. A coleta reúne 150 rodadas
-nos mesmos cinco cenários. Em cada rodada, o modelo recebe uma das três versões
-dos requisitos e trabalha a partir de um repositório Git vazio, chamado C1.
+Neste repositório ficam os scripts que rodam a coleta com dois modelos do Claude
+(Opus 5.5 e Sonnet 5.5) pelo Claude Code CLI, guardam as respostas e preparam as
+fichas para avaliação. A coleta reúne 150 rodadas: cinco cenários × três
+tratamentos × dois modelos × cinco repetições. Em cada rodada, o modelo recebe
+uma das três versões dos requisitos e trabalha a partir de um repositório Git
+vazio, chamado C1.
+
+> A primeira versão da pipeline usava o Codex CLI com `gpt-6.1-sol` e
+> `gpt-6.1-terra`. A coleta foi reiniciada com os modelos do Claude. As rodadas
+> e pilotos do Codex não entram na análise desta versão.
 
 ## Preparar a coleta após clonar
 
-1. Na raiz do clone, confira se há Python 3.10 ou superior, Git e Codex CLI no
-   `PATH`. O piloto foi validado no macOS com o Codex CLI `0.171.0`.
-2. Receba pelo canal autorizado do grupo os arquivos originais `T1.md`,
-   `T2.md` e `T3.md` e salve-os em `inputs/`. Receba também a pasta
-   `outputs/main/runs/` com as rodadas já concluídas e restaure-a no mesmo
-   caminho. O CSV de resumo sozinho não permite retomar a coleta.
-3. Autentique o Codex CLI com a conta que vai executar a coleta. As chamadas
-   usam a franquia dessa conta ou do workspace associado. Confirme que ela tem
-   acesso a `gpt-6.1-sol` e `gpt-6.1-terra`, mantenha os IDs da configuração
-   e valide o perfil de isolamento na máquina da coleta.
+1. Na raiz do clone, confira se há Python 3.10 ou superior, Git e o Claude Code
+   CLI (`claude`) no `PATH`. A pipeline foi validada com o Claude Code
+   `2.1.330` (versão mínima exigida pelo Opus 5.5: 2.1.280) no macOS.
+2. Receba pelo canal autorizado do grupo os arquivos `T1.md` (transcrição/
+   elicitação bruta), `T2.md` (requisitos estruturados) e `T3.md` (requisitos
+   com critérios de aceite Given–When–Then) e salve-os em `inputs/`. Confira os
+   hashes em `docs/CHECKLIST_PILOTO.md`.
+3. Autentique o Claude Code com a conta que vai executar a coleta
+   (`claude auth status`). As chamadas usam a cota dessa conta. Os IDs dos
+   modelos ficam em `configs/experiment.json` (`claude-opus-5-5` e
+   `claude-sonnet-5-5`, esforço `high`).
 
 ```bash
 mkdir -p inputs
 git init --quiet workspaces/C1
-git -C workspaces/C1 status --short --branch
-codex --version
-codex login status
-# Se ainda não estiver autenticado
-codex login
+claude --version
+claude auth status
 ```
 
-O C1 deve conter apenas `.git` e estar sem commits. Confira em
-`docs/CHECKLIST_PILOTO.md` os hashes dos arquivos recebidos e do protocolo
-congelado. O piloto v1.2.0 já foi aprovado para geração. O perfil do runner
-permite ler C1 e os arquivos mínimos do sistema e do CLI, com rede bloqueada
-para os comandos do agente. O CLI precisa de conexão com o serviço de inferência.
+O C1 deve conter apenas `.git` e estar sem commits.
 
-## Continuar a coleta principal em lotes
+### Como cada rodada chama o Claude
 
-As primeiras 10 posições do plano já foram registradas. Com as pastas dessas
-rodadas restauradas, confira o resumo e execute até a posição 20:
+Cada rodada abre uma sessão nova e descartável com `claude -p`, executada dentro
+de C1:
+
+- `--tools ""`: nenhuma ferramenta (sem leitura de arquivos, shell ou rede). Só
+  resta o canal interno `StructuredOutput`, usado por `--json-schema`;
+- `--json-schema schemas/output_schema.json`: a resposta é validada contra o schema;
+- `--safe-mode`, `--strict-mcp-config` e `--disable-slash-commands`: sem
+  CLAUDE.md, skills, plugins, hooks ou servidores MCP do usuário;
+- `--system-prompt prompts/system_v1.0.0.txt`: substitui o prompt padrão de
+  agente de código, então diretório, git status e memória não chegam ao modelo;
+- `--no-session-persistence`: nada é salvo para retomar;
+- `--output-format stream-json --verbose`: os eventos ficam em `events.jsonl`.
+
+O prompt de usuário é o mesmo `prompts/base_v1.2.0.txt` da versão anterior. O
+CLI ainda injeta um lembrete de contexto da conta, com e-mail e data, e
+instruções gerenciadas pela organização, quando houver. Esse contexto é
+constante entre rodadas e deve ser registrado como diferença inevitável. O
+runner recusa a rodada (`MODEL_MISMATCH`) se o modelo efetivo diferir do planejado.
+
+## Piloto e coleta principal em lotes
+
+Antes da coleta principal, rode o piloto (C01 × 3 tratamentos × 2 modelos = 6
+rodadas), revise as saídas e marque `preflight_approved: true` na configuração:
 
 ```bash
-python3 scripts/experiment.py export --phase main
-python3 scripts/experiment.py run --phase main --limit 20
+python3 scripts/experiment.py run --phase pilot
 ```
 
-Antes de executar o segundo comando, confira que `outputs/main/geracoes.csv`
-lista as 10 rodadas recebidas. Com elas presentes, `--limit 20` gera as posições
-11 a 20. O limite é acumulado. Use `--limit 30`, `--limit 40` e assim por diante,
-conferindo o saldo do Codex e o CSV entre lotes. Se interromper um lote, repita
-o mesmo limite. O runner pula rodadas com metadados, inclusive falhas. Se uma
-rodada falhar por limite de uso, preserve os logs e combine com o grupo como
-registrar a falha antes de continuar.
+Depois, rode a coleta principal em lotes:
+
+```bash
+python3 scripts/experiment.py run --phase main --limit 20
+python3 scripts/experiment.py run --phase main --limit 40
+```
+
+O limite é acumulado. O runner pula rodadas que já têm metadados. Se uma rodada
+falhar por limite de uso ou erro do CLI (`CLI_FAILED`/`TIMEOUT`), repita com
+`--retry-failed`: a tentativa falha é movida para
+`outputs/<fase>/failed_attempts/`, sem ser apagada, e a rodada é refeita.
+Rodadas com `VALIDATION_FAILED` ou `MODEL_MISMATCH` não são repetidas
+automaticamente.
 
 Cada geração fica em `outputs/main/runs/<run_id>/`, com prompt, tratamento,
-resposta original, logs e metadados. Guarde os diretórios completos para
-retomar a coleta em outra máquina e para a avaliação. Use apenas a coleta
-principal na análise. Os pilotos estão em `outputs/pilot` e
-`outputs/pilot-v1.2.0`.
+comando, eventos, resposta (`final.json`) e metadados (tokens, custo estimado,
+versão do CLI e modelo efetivo). `python3 scripts/experiment.py export --phase main`
+regenera `outputs/main/geracoes.csv`.
 
 ## Avaliação cega e apuração
 
