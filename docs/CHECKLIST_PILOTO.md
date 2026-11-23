@@ -18,7 +18,7 @@
 
 A aprovação do piloto exige decisão documentada do grupo; o modo mock testa apenas a instrumentação.
 
-## Aprovação do piloto v1.2.0
+## Histórico: aprovação do piloto v1.2.0 com Codex (não vale para a versão Claude)
 
 Aprovado nesta conversa em 22/11/2026 para o protocolo de geração. As seis rodadas de C01 foram concluídas em sessões distintas com JSON válido. Produziram 42 casos descritivos e nenhum arquivo automatizado. O teste direto do perfil de isolamento permitiu ler C1 e bloqueou um marcador externo. A revisão dos logs do piloto não encontrou chamadas de ferramentas.
 
@@ -39,4 +39,33 @@ a267ca70db4f8f51ad763a0a38a3ab6f30ca33852ae542b307565effa9b7a0f2  inputs/T1.md
 58a059b1c7ad41deaeb5aad54a8a502b08295e4db5d551dcff73c2442b832c0e  inputs/T2.md
 5adb7c435d368de06b8117122b449604c52b7e1ba9bc0f417198def037c0c797  inputs/T3.md
 4cb3486d1c03b2c307b570c4796991b0e21bb725b1e50cc4e3b5f8dfa3ead249  outputs/main/plan.csv
+```
+
+## Versão Claude (requisitos-testes-claude-v1)
+
+A coleta foi reiniciada com `claude-opus-5-5` e `claude-sonnet-5-5` pelo Claude
+Code CLI `2.1.330`, esforço `high`, mesma seed de ordenação `20261122`, mesmo
+prompt `v1.2.0` e mesmo schema. O piloto do Codex não aprova esta versão.
+
+- [x] T1/T2/T3 recebidos em `inputs/` (commit `1010e25`) e conferidos com os hashes acima
+- [x] Teste de instrumentação com documento fictício: sessão sem ferramentas
+      (somente `StructuredOutput`), sem MCP, cwd em C1, JSON válido
+- [x] Piloto C01 (6 rodadas) executado em 22/11/2026 com o CLI 2.1.330: 6/6 `COMPLETE`,
+      JSON válido, modelo efetivo igual ao planejado, nenhuma ferramenta além de
+      `StructuredOutput`, C1 continuou vazio. Opus: 10/10/10 casos (T1/T2/T3),
+      ~50–58 s por rodada; Sonnet: 7/6/10 casos, ~26–38 s. Nenhum caso marcado
+      como automatizável e nenhum arquivo Vitest gerado (falta contrato técnico em C1).
+      Uma tentativa anterior com o CLI 2.1.197 falhou para o Opus (versão mínima 2.1.280)
+      e foi descartada em `outputs/pilot-v1.2.0-cli2.1.197-descartado/`.
+- [x] Piloto aprovado pelo grupo em 22/11/2026; `preflight_approved: true` registrado
+
+### Arquivos congelados (versão Claude)
+
+```text
+40087eeb82b191f616386c217f79fcd5760a6bcf6aa87316e80a9bd1571eb6b9  configs/experiment.json
+514f9e8e1053caad7ef247fd68247302b84acadaaf35d33b6a3556e7051f2146  scripts/experiment.py
+5bc0de28802810220613731ac8afb0f424f6742cb1d48ce65c15b493312e04cc  prompts/base_v1.2.0.txt
+63c8986c876da7fe3a6fd6c5224025faf0938ff3a92190db1c7f0edb37f19484  prompts/system_v1.0.0.txt
+81c578223561d9dafd3f8b61d5a116e53d9eb0ceb769d6c05a20198e9881d837  schemas/output_schema.json
+683478d016a29bd25179bce847d1abff3340d7b6aad6e1c55559c2b7faebf123  outputs/main/plan.csv
 ```

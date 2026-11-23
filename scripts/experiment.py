@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Reproducible Codex generation orchestrator. Python 3.10+, stdlib only.
+"""Reproducible Claude Code generation orchestrator. Python 3.10+, stdlib only.
 
-Uses a fresh Codex exec invocation for every planned run. No resume.
+Uses a fresh `claude -p` invocation for every planned run. No resume, no tools
+other than the structured-output channel, no MCP servers, no user customizations.
 A mock pilot validates instrumentation without invoking any model.
 """
 import argparse
@@ -20,7 +21,7 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / 'configs/experiment.json'
-FIELDS = ['run_id','phase','scenario_id','treatment','codebase_condition','model_label','model_id','repetition','prompt_version','schedule_seed','git_commit','input_sha256','prompt_sha256','schema_sha256','started_at','finished_at','elapsed_seconds','exit_code','status','thread_id','input_tokens','cached_input_tokens','output_tokens','reasoning_output_tokens','test_cases_count','files_count','output_valid','error','run_directory']
+FIELDS = ['run_id','phase','scenario_id','treatment','codebase_condition','model_label','model_id','repetition','prompt_version','system_prompt_version','effort','cli_version','schedule_seed','git_commit','input_sha256','prompt_sha256','system_prompt_sha256','schema_sha256','started_at','finished_at','elapsed_seconds','exit_code','status','thread_id','resolved_model','num_turns','input_tokens','cached_input_tokens','cache_creation_input_tokens','output_tokens','reasoning_output_tokens','cost_usd','test_cases_count','files_count','output_valid','error','run_directory']
 
 
 def load():
@@ -71,12 +72,12 @@ def create_plan(cfg, phase):
     return rows
 
 
-def preflight(cfg, mock):
+def preflight(cfg, mock, phase):
     if mock:return
-    if not cfg['preflight_approved']:
-        raise RuntimeError('preflight_approved=false. Verifique o checklist e aprove manualmente.')
-    if not shutil.which('codex'):
-        raise RuntimeError('Codex CLI não encontrado no PATH')
+    if phase=='main' and not cfg['preflight_approved']:
+        raise RuntimeError('preflight_approved=false. Rode e revise o piloto, depois aprove manualmente na configuração.')
+    if not shutil.which('claude'):
+        raise RuntimeError('Claude Code CLI (claude) não encontrado no PATH')
     for name in cfg['conditions']:
         path = ROOT / cfg['codebase_paths'][name]
         if not path.is_dir():
@@ -111,40 +112,67 @@ def make_prompt(cfg,row):
     ), doc
 
 
-def isolation_args(codebase):
-    executable = Path(shutil.which('codex')).resolve()
-    readable_paths = ', '.join(
-        f'{json.dumps(str(path), ensure_ascii=False)}="read"'
-        for path in (codebase, executable)
-    )
-    return [
-        '-c', f'permissions.experiment.filesystem={{":minimal"="read", {readable_paths}}}',
-        '-c', 'permissions.experiment.network.enabled=false',
-    ]
+def claude_executable():
+    return str(Path(shutil.which('claude')).resolve())
 
 
-def codex_command(codebase, model):
-    return [
-        str(Path(shutil.which('codex')).resolve()),
-        'exec', '--json', '--ephemeral', '--ignore-user-config',
-        '-c', 'default_permissions="experiment"',
-        '-c', 'approval_policy="never"',
-        '-c', 'web_search="disabled"',
-        *isolation_args(codebase), '-m', model, '-C', str(codebase),
+def cli_version():
+    try:
+        x=subprocess.run([claude_executable(),'--version'],capture_output=True,text=True,timeout=30)
+        return x.stdout.strip()
+    except (OSError,TypeError,subprocess.TimeoutExpired):return ''
+
+
+def system_prompt(cfg):
+    return (ROOT/'prompts'/f"system_{cfg['system_prompt_version']}.txt").read_text(encoding='utf-8').strip()
+
+
+def claude_command(cfg, model, schema_text):
+    """Fresh, non-persistent headless session with every tool disabled.
+
+    --tools "" leaves only the internal StructuredOutput channel used by
+    --json-schema; --safe-mode drops CLAUDE.md, skills, plugins, hooks, MCP and
+    output styles; --system-prompt replaces the default coding-agent prompt so
+    no working directory, git status or memory sections reach the model.
+    """
+    cmd = [
+        claude_executable(), '-p',
+        '--model', model,
+        '--safe-mode',
+        '--tools', '',
+        '--strict-mcp-config',
+        '--no-session-persistence',
+        '--disable-slash-commands',
+        '--system-prompt', system_prompt(cfg),
+        '--output-format', 'stream-json', '--verbose',
+        '--json-schema', schema_text,
     ]
+    if cfg.get('effort'):
+        cmd += ['--effort', cfg['effort']]
+    return cmd
 
 
 def parse_events(path):
-    out={'thread_id':'','input_tokens':'','cached_input_tokens':'','output_tokens':'','reasoning_output_tokens':''}
+    """Extract session data, usage and the structured output from stream-json."""
+    out={'thread_id':'','resolved_model':'','num_turns':'','input_tokens':'','cached_input_tokens':'','cache_creation_input_tokens':'','output_tokens':'','reasoning_output_tokens':'','cost_usd':''}
+    result=None
     try:
         for line in path.read_text(encoding='utf-8').splitlines():
+            if not line.strip():continue
             ev=json.loads(line)
-            if ev.get('type')=='thread.started':out['thread_id']=ev.get('thread_id','')
-            if ev.get('type')=='turn.completed':
-                for k in ['input_tokens','cached_input_tokens','output_tokens','reasoning_output_tokens']:
-                    out[k]=ev.get('usage',{}).get(k,'')
+            if ev.get('type')=='system' and ev.get('subtype')=='init':
+                out['thread_id']=ev.get('session_id','');out['resolved_model']=ev.get('model','')
+            if ev.get('type')=='result':result=ev
     except (OSError,ValueError):pass
-    return out
+    if result:
+        usage=result.get('usage') or {}
+        out['num_turns']=result.get('num_turns','')
+        out['input_tokens']=usage.get('input_tokens','')
+        out['cached_input_tokens']=usage.get('cache_read_input_tokens','')
+        out['cache_creation_input_tokens']=usage.get('cache_creation_input_tokens','')
+        out['output_tokens']=usage.get('output_tokens','')
+        out['cost_usd']=result.get('total_cost_usd','')
+    return out,result
 
 
 def validate_output(path,scenario):
@@ -166,8 +194,24 @@ def mock_output(row):
     return {'scenario_id':row['scenario_id'],'test_cases':[], 'automation_files':[], 'gaps':['MOCK DE INSTRUMENTAÇÃO: não é geração de modelo e não pode entrar na análise.']}
 
 
-def run(cfg,row,mock):
+RETRYABLE = {'CLI_FAILED', 'TIMEOUT'}
+
+
+def archive_failed(cfg, row, d):
+    """Move a failed attempt aside (never delete) so the run can be repeated."""
+    meta=json.loads((d/'metadata.json').read_text(encoding='utf-8'))
+    if meta.get('status') not in RETRYABLE:return False
+    target=output_folder(cfg,row['phase'])/'failed_attempts'/f"{row['run_id']}__{meta.get('started_at','').replace(':','')}"
+    target.parent.mkdir(parents=True,exist_ok=True)
+    shutil.move(str(d),str(target))
+    print('TENTATIVA FALHA ARQUIVADA:',row['run_id'],'->',target.relative_to(ROOT))
+    return True
+
+
+def run(cfg,row,mock,retry_failed=False):
     d = output_folder(cfg, row['phase']) / 'runs' / row['run_id']
+    if retry_failed and (d/'metadata.json').exists():
+        archive_failed(cfg,row,d)
     d.mkdir(parents=True, exist_ok=True)
     if (d/'metadata.json').exists():
         print('IGNORADO (já existe):',row['run_id']);return
@@ -176,7 +220,8 @@ def run(cfg,row,mock):
     (d/'input_requirements.txt').write_text(doc,encoding='utf-8')
     schema=ROOT/'schemas/output_schema.json'
     codebase = (ROOT / cfg['codebase_paths'][row['codebase_condition']]).resolve()
-    meta={**row,'prompt_version':cfg['prompt_version'],'schedule_seed':cfg['schedule_seed'],'git_commit':'MOCK' if mock else git_commit(codebase),'input_sha256':sha(doc.encode()),'prompt_sha256':sha(prompt.encode()),'schema_sha256':filehash(schema),'started_at':stamp(),'finished_at':'','elapsed_seconds':'','exit_code':'','status':'','thread_id':'','input_tokens':'','cached_input_tokens':'','output_tokens':'','reasoning_output_tokens':'','test_cases_count':'','files_count':'','output_valid':False,'error':'','run_directory':str(d.relative_to(ROOT))}
+    sysprompt=system_prompt(cfg)
+    meta={**row,'prompt_version':cfg['prompt_version'],'system_prompt_version':cfg['system_prompt_version'],'effort':cfg.get('effort') or '','cli_version':'MOCK' if mock else cli_version(),'schedule_seed':cfg['schedule_seed'],'git_commit':'MOCK' if mock else git_commit(codebase),'input_sha256':sha(doc.encode()),'prompt_sha256':sha(prompt.encode()),'system_prompt_sha256':sha(sysprompt.encode()),'schema_sha256':filehash(schema),'started_at':stamp(),'finished_at':'','elapsed_seconds':'','exit_code':'','status':'','thread_id':'','resolved_model':'','num_turns':'','input_tokens':'','cached_input_tokens':'','cache_creation_input_tokens':'','output_tokens':'','reasoning_output_tokens':'','cost_usd':'','test_cases_count':'','files_count':'','output_valid':False,'error':'','run_directory':str(d.relative_to(ROOT))}
     start=time.monotonic()
     try:
         if mock:
@@ -184,17 +229,26 @@ def run(cfg,row,mock):
             (d/'events.jsonl').write_text('',encoding='utf-8');(d/'stderr.txt').write_text('',encoding='utf-8')
             meta['exit_code']=0;meta['status']='MOCK_NOT_FOR_ANALYSIS'
         else:
-            cmd = [
-                *codex_command(codebase, row['model_id']),
-                '--output-schema', str(schema.resolve()),
-                '-o', str((d / 'final.json').resolve()), '-',
-            ]
-            (d/'command.json').write_text(json.dumps(cmd,ensure_ascii=False,indent=2),encoding='utf-8')
+            schema_text=json.dumps(json.loads(schema.read_text(encoding='utf-8')),ensure_ascii=False,separators=(',',':'))
+            cmd = claude_command(cfg, row['model_id'], schema_text)
+            (d/'command.json').write_text(json.dumps({'cwd':str(codebase),'argv':cmd},ensure_ascii=False,indent=2),encoding='utf-8')
             with (d/'events.jsonl').open('w',encoding='utf-8') as ev, (d/'stderr.txt').open('w',encoding='utf-8') as err:
-                completed=subprocess.run(cmd,input=prompt,text=True,stdout=ev,stderr=err,timeout=cfg['timeout_seconds'],check=False)
+                completed=subprocess.run(cmd,input=prompt,text=True,stdout=ev,stderr=err,cwd=codebase,timeout=cfg['timeout_seconds'],check=False)
             meta['exit_code']=completed.returncode
-            meta['status']='COMPLETE' if completed.returncode==0 else 'CLI_FAILED'
-            meta.update(parse_events(d/'events.jsonl'))
+            usage,result=parse_events(d/'events.jsonl')
+            meta.update(usage)
+            if completed.returncode!=0 or not result or result.get('is_error') or result.get('subtype')!='success':
+                meta['status']='CLI_FAILED'
+                if result:meta['error']=f"subtype={result.get('subtype')} api_error_status={result.get('api_error_status')} result={str(result.get('result',''))[:500]}"
+                raise RuntimeError(meta['error'] or f'CLI terminou com código {completed.returncode}')
+            if meta['resolved_model'] and meta['resolved_model']!=row['model_id']:
+                meta['status']='MODEL_MISMATCH'
+                raise RuntimeError(f"Modelo efetivo {meta['resolved_model']} difere do planejado {row['model_id']}")
+            final=result.get('structured_output')
+            if final is None:
+                final=json.loads(result.get('result') or '')
+            (d/'final.json').write_text(json.dumps(final,ensure_ascii=False,indent=2),encoding='utf-8')
+            meta['status']='COMPLETE'
         data=validate_output(d/'final.json',row['scenario_id'])
         meta['test_cases_count']=len(data['test_cases']);meta['files_count']=len(data['automation_files']);meta['output_valid']=True
     except subprocess.TimeoutExpired as ex:
@@ -205,7 +259,8 @@ def run(cfg,row,mock):
     finally:
         meta['finished_at']=stamp();meta['elapsed_seconds']=round(time.monotonic()-start,3)
         (d/'metadata.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding='utf-8')
-        print(row['run_id'],meta['status'], 'valid:',meta['output_valid'])
+        print(row['run_id'],meta['status'], 'valid:',meta['output_valid'],flush=True)
+    return meta['status']
 
 
 def export(cfg, phase):
@@ -224,15 +279,22 @@ def main():
     ap.add_argument('--phase',choices=['mock','pilot','main'],default='pilot')
     ap.add_argument('--mock',action='store_true',help='Apenas valida infraestrutura; nunca são resultados científicos')
     ap.add_argument('--limit',type=int,default=None)
+    ap.add_argument('--retry-failed',action='store_true',help='Arquiva tentativas CLI_FAILED/TIMEOUT em failed_attempts/ e repete essas rodadas')
     a=ap.parse_args();cfg=load()
     if a.command=='plan':create_plan(cfg,a.phase);return
     if a.command=='export':export(cfg,a.phase);return
     if a.phase=='mock':ap.error('Para executar o mock, use run --phase pilot --mock')
     if a.mock and a.phase!='pilot':ap.error('--mock é permitido apenas com --phase pilot')
-    preflight(cfg,a.mock)
+    preflight(cfg,a.mock,a.phase)
     rows=create_plan(cfg,'mock' if a.mock else a.phase)
     if a.limit is not None:rows=rows[:a.limit]
-    for row in rows:run(cfg,row,a.mock)
+    failures=0
+    for row in rows:
+        status=run(cfg,row,a.mock,a.retry_failed)
+        failures=failures+1 if status in RETRYABLE else 0
+        if failures>=3:
+            print('INTERROMPIDO: 3 falhas seguidas do CLI (provável limite de uso). Repita depois com --retry-failed.',flush=True)
+            break
     export(cfg,'mock' if a.mock else a.phase)
 
 if __name__=='__main__':main()
