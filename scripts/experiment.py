@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Reproducible Claude Code generation orchestrator. Python 3.10+, stdlib only.
 
-Uses a fresh `claude -p` invocation for every planned run. No resume, no tools
-other than the structured-output channel, no MCP servers, no user customizations.
-A mock pilot validates instrumentation without invoking any model.
+Uses a fresh `claude -p` invocation for every planned run. No resume, no MCP
+servers, no user customizations. C1 has no tools besides the structured-output
+channel; C2 adds read-only tools (Read, Glob, Grep) confined to its frozen
+codebase. A mock pilot validates instrumentation without invoking any model.
 """
 import argparse
 import csv
@@ -21,7 +22,7 @@ from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / 'configs/experiment.json'
-FIELDS = ['run_id','phase','scenario_id','treatment','codebase_condition','model_label','model_id','repetition','prompt_version','system_prompt_version','effort','cli_version','schedule_seed','git_commit','input_sha256','prompt_sha256','system_prompt_sha256','schema_sha256','started_at','finished_at','elapsed_seconds','exit_code','status','thread_id','resolved_model','num_turns','input_tokens','cached_input_tokens','cache_creation_input_tokens','output_tokens','reasoning_output_tokens','cost_usd','test_cases_count','files_count','output_valid','error','run_directory']
+FIELDS = ['run_id','phase','scenario_id','treatment','codebase_condition','model_label','model_id','repetition','prompt_version','system_prompt_version','effort','cli_version','schedule_seed','git_commit','input_sha256','prompt_sha256','system_prompt_sha256','schema_sha256','started_at','finished_at','elapsed_seconds','exit_code','status','thread_id','resolved_model','num_turns','tool_calls','permission_denials','input_tokens','cached_input_tokens','cache_creation_input_tokens','output_tokens','reasoning_output_tokens','cost_usd','test_cases_count','files_count','output_valid','error','run_directory']
 
 
 def load():
@@ -57,9 +58,18 @@ def plan(cfg, phase):
 
 
 def output_folder(cfg, phase):
+    # C1 keeps its original folders; other conditions get their own suffix.
+    suffix = '' if cfg['conditions'] == ['C1'] else '-' + '-'.join(cfg['conditions'])
     if phase in ('pilot', 'mock') and cfg['prompt_version'] != 'v1.1.0':
-        return ROOT / 'outputs' / f"{phase}-{cfg['prompt_version']}"
-    return ROOT / 'outputs' / phase
+        return ROOT / 'outputs' / f"{phase}-{cfg['prompt_version']}{suffix}"
+    return ROOT / 'outputs' / f"{phase}{suffix}"
+
+
+def for_condition(cfg, condition):
+    """Configuration for a single codebase condition, with its overrides."""
+    if condition not in cfg['codebase_paths']:
+        raise ValueError(f'Condição desconhecida: {condition}')
+    return {**cfg, **cfg.get('condition_overrides', {}).get(condition, {}), 'conditions': [condition]}
 
 
 def create_plan(cfg, phase):
@@ -86,6 +96,12 @@ def preflight(cfg, mock, phase):
             entry.name != '.git' for entry in path.iterdir()
         )):
             raise RuntimeError(f'C1 deve ser um repositório Git vazio: {path}')
+        expected = cfg.get('codebase_commits', {}).get(name)
+        if expected:
+            status = subprocess.run(['git', '-C', str(path), 'status', '--porcelain', '--ignored'],
+                                    capture_output=True, text=True, timeout=30)
+            if git_commit(path) != expected or status.returncode != 0 or status.stdout.strip():
+                raise RuntimeError(f'{name} deve estar limpa e no commit congelado {expected}: {path}')
     for name,p in cfg['input_paths'].items():
         if not (ROOT/p).is_file():raise RuntimeError(f'Documento ausente: {name} -> {p}')
         if 'PLACEHOLDER' in (ROOT/p).read_text(encoding='utf-8')[:200]:raise RuntimeError(f'Documento de requisitos ainda é placeholder: {name}')
@@ -128,10 +144,11 @@ def system_prompt(cfg):
 
 
 def claude_command(cfg, model, schema_text):
-    """Fresh, non-persistent headless session with every tool disabled.
+    """Fresh, non-persistent headless session.
 
-    --tools "" leaves only the internal StructuredOutput channel used by
-    --json-schema; --safe-mode drops CLAUDE.md, skills, plugins, hooks, MCP and
+    --tools "" (C1) leaves only the internal StructuredOutput channel used by
+    --json-schema; C2 adds read-only tools, which the CLI confines to the
+    working directory (reads elsewhere are denied in -p mode); --safe-mode drops CLAUDE.md, skills, plugins, hooks, MCP and
     output styles; --system-prompt replaces the default coding-agent prompt so
     no working directory, git status or memory sections reach the model.
     """
@@ -139,7 +156,7 @@ def claude_command(cfg, model, schema_text):
         claude_executable(), '-p',
         '--model', model,
         '--safe-mode',
-        '--tools', '',
+        '--tools', cfg.get('tools', ''),
         '--strict-mcp-config',
         '--no-session-persistence',
         '--disable-slash-commands',
@@ -154,7 +171,7 @@ def claude_command(cfg, model, schema_text):
 
 def parse_events(path):
     """Extract session data, usage and the structured output from stream-json."""
-    out={'thread_id':'','resolved_model':'','num_turns':'','input_tokens':'','cached_input_tokens':'','cache_creation_input_tokens':'','output_tokens':'','reasoning_output_tokens':'','cost_usd':''}
+    out={'thread_id':'','resolved_model':'','num_turns':'','tool_calls':0,'permission_denials':'','input_tokens':'','cached_input_tokens':'','cache_creation_input_tokens':'','output_tokens':'','reasoning_output_tokens':'','cost_usd':''}
     result=None
     try:
         for line in path.read_text(encoding='utf-8').splitlines():
@@ -162,11 +179,15 @@ def parse_events(path):
             ev=json.loads(line)
             if ev.get('type')=='system' and ev.get('subtype')=='init':
                 out['thread_id']=ev.get('session_id','');out['resolved_model']=ev.get('model','')
+            if ev.get('type')=='assistant':
+                out['tool_calls']+=sum(1 for c in ev.get('message',{}).get('content',[])
+                                       if c.get('type')=='tool_use' and c.get('name')!='StructuredOutput')
             if ev.get('type')=='result':result=ev
     except (OSError,ValueError):pass
     if result:
         usage=result.get('usage') or {}
         out['num_turns']=result.get('num_turns','')
+        out['permission_denials']=len(result.get('permission_denials') or [])
         out['input_tokens']=usage.get('input_tokens','')
         out['cached_input_tokens']=usage.get('cache_read_input_tokens','')
         out['cache_creation_input_tokens']=usage.get('cache_creation_input_tokens','')
@@ -221,7 +242,7 @@ def run(cfg,row,mock,retry_failed=False):
     schema=ROOT/'schemas/output_schema.json'
     codebase = (ROOT / cfg['codebase_paths'][row['codebase_condition']]).resolve()
     sysprompt=system_prompt(cfg)
-    meta={**row,'prompt_version':cfg['prompt_version'],'system_prompt_version':cfg['system_prompt_version'],'effort':cfg.get('effort') or '','cli_version':'MOCK' if mock else cli_version(),'schedule_seed':cfg['schedule_seed'],'git_commit':'MOCK' if mock else git_commit(codebase),'input_sha256':sha(doc.encode()),'prompt_sha256':sha(prompt.encode()),'system_prompt_sha256':sha(sysprompt.encode()),'schema_sha256':filehash(schema),'started_at':stamp(),'finished_at':'','elapsed_seconds':'','exit_code':'','status':'','thread_id':'','resolved_model':'','num_turns':'','input_tokens':'','cached_input_tokens':'','cache_creation_input_tokens':'','output_tokens':'','reasoning_output_tokens':'','cost_usd':'','test_cases_count':'','files_count':'','output_valid':False,'error':'','run_directory':str(d.relative_to(ROOT))}
+    meta={**row,'prompt_version':cfg['prompt_version'],'system_prompt_version':cfg['system_prompt_version'],'effort':cfg.get('effort') or '','cli_version':'MOCK' if mock else cli_version(),'schedule_seed':cfg['schedule_seed'],'git_commit':'MOCK' if mock else git_commit(codebase),'input_sha256':sha(doc.encode()),'prompt_sha256':sha(prompt.encode()),'system_prompt_sha256':sha(sysprompt.encode()),'schema_sha256':filehash(schema),'started_at':stamp(),'finished_at':'','elapsed_seconds':'','exit_code':'','status':'','thread_id':'','resolved_model':'','num_turns':'','tool_calls':'','permission_denials':'','input_tokens':'','cached_input_tokens':'','cache_creation_input_tokens':'','output_tokens':'','reasoning_output_tokens':'','cost_usd':'','test_cases_count':'','files_count':'','output_valid':False,'error':'','run_directory':str(d.relative_to(ROOT))}
     start=time.monotonic()
     try:
         if mock:
@@ -278,9 +299,10 @@ def main():
     ap.add_argument('command',choices=['plan','run','export'])
     ap.add_argument('--phase',choices=['mock','pilot','main'],default='pilot')
     ap.add_argument('--mock',action='store_true',help='Apenas valida infraestrutura; nunca são resultados científicos')
+    ap.add_argument('--condition',default='C1',help='Condição de codebase (C1 ou C2)')
     ap.add_argument('--limit',type=int,default=None)
     ap.add_argument('--retry-failed',action='store_true',help='Arquiva tentativas CLI_FAILED/TIMEOUT em failed_attempts/ e repete essas rodadas')
-    a=ap.parse_args();cfg=load()
+    a=ap.parse_args();cfg=for_condition(load(),a.condition)
     if a.command=='plan':create_plan(cfg,a.phase);return
     if a.command=='export':export(cfg,a.phase);return
     if a.phase=='mock':ap.error('Para executar o mock, use run --phase pilot --mock')

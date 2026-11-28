@@ -69,3 +69,49 @@ prompt `v1.2.0` e mesmo schema. O piloto do Codex não aprova esta versão.
 81c578223561d9dafd3f8b61d5a116e53d9eb0ceb769d6c05a20198e9881d837  schemas/output_schema.json
 683478d016a29bd25179bce847d1abff3340d7b6aad6e1c55559c2b7faebf123  outputs/main/plan.csv
 ```
+
+## Condição C2: codebase pronta
+
+A C2 usa a mesma configuração da versão Claude, com três diferenças:
+
+- a codebase [task-schedule-MONO](https://github.com/LucasFernandesCS/task-schedule-MONO),
+  congelada no commit `aa7753da406eae12b125fa10e807b615d89e19cf`;
+- ferramentas somente de leitura (`Read,Glob,Grep`);
+- o prompt `v1.2.0-c2`.
+
+A coleta da C1 foi feita com o `experiment.py` e o `experiment.json` cujos
+hashes aparecem na seção anterior. As alterações da C2 não mudam o comportamento
+da C1: o plano regenerado da C1 é idêntico ao commitado.
+
+- [x] `workspaces/C2` clonada no commit congelado. O preflight exige o commit
+      certo e a árvore limpa, inclusive sem arquivos ignorados.
+- [x] Teste de isolamento em 28/11/2026, com o CLI 2.1.330: a leitura de
+      `workspaces/C2` funcionou. Foram negadas as tentativas de ler o catálogo,
+      `inputs/T3.md` e de usar Glob e Grep na raiz do repositório do experimento.
+- [x] Mock da C2 (instrumentação) concluído. Ele não entra na análise e não é
+      versionado.
+- [x] Piloto C01 da C2 (6 rodadas) concluído em 28/11/2026. Resultados:
+      - 6 de 6 rodadas `COMPLETE`, com JSON válido e o modelo efetivo igual ao
+        planejado;
+      - de 14 a 19 chamadas de leitura por rodada, sem nenhuma negada;
+      - `workspaces/C2` continuou limpa;
+      - Opus: 18, 19 e 19 casos (T1, T2 e T3), de 125 a 153 s por rodada;
+      - Sonnet: 17, 15 e 11 casos, de 64 a 89 s por rodada;
+      - de 91% a 95% dos casos automatizáveis, com um arquivo Vitest por rodada.
+- [ ] Prompt `v1.2.0-c2` revisado pelo grupo. A regra 1 dá o mesmo peso ao
+      documento e ao código e não define precedência entre eles.
+- [ ] Piloto da C2 aprovado pelo grupo e
+      `condition_overrides.C2.preflight_approved: true` registrado.
+- [ ] Ambiente para executar as suítes contra a implementação de referência
+      (API e PostgreSQL), aplicado igualmente às suítes da C1 e da C2.
+
+### Arquivos congelados (C2)
+
+```text
+0d3cd634de9fa9ae93dce927a44d2decf450405ef17463b1bcf9368848e11468  configs/experiment.json
+d3ff5ab00468f68eb72508921cddf5d934691dd38266f1056e1b77b378767f1a  scripts/experiment.py
+d46e9d0026e55193003bfa4e0157e63e4159239fd34c9e102f4bf071235c5ad9  prompts/base_v1.2.0-c2.txt
+63c8986c876da7fe3a6fd6c5224025faf0938ff3a92190db1c7f0edb37f19484  prompts/system_v1.0.0.txt
+81c578223561d9dafd3f8b61d5a116e53d9eb0ceb769d6c05a20198e9881d837  schemas/output_schema.json
+90f8ead883ca857c5c2aeb8f9841848d5c950620808fdb6c12fd7e9d7f857cbc  outputs/main-C2/plan.csv
+```
