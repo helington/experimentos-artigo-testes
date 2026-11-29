@@ -112,7 +112,8 @@ cenários × três tratamentos × dois modelos × cinco repetições.
 - **Novos campos nos metadados:** `tool_calls` (ferramentas usadas, sem contar
   `StructuredOutput`) e `permission_denials` (acessos negados).
 - **Configuração:** as diferenças da C2 ficam em `condition_overrides.C2`. A C2
-  tem a própria aprovação (`preflight_approved`), que começa como `false`.
+  tem a própria aprovação (`preflight_approved`), registrada como `true` em
+  28/11/2026, depois do piloto.
 
 ```bash
 git clone https://github.com/LucasFernandesCS/task-schedule-MONO.git workspaces/C2
@@ -138,10 +139,24 @@ pastas e o mesmo plano. As saídas da C2 ficam em
   Sonnet, 64 a 89 s e US$ 0,18 a 0,21. Para as 150 rodadas, a estimativa é de
   4 a 5 horas e cerca de US$ 50 a 60 equivalentes em API.
 
+**Coleta principal da C2** (28 e 29/11/2026): 150 de 150 rodadas `COMPLETE`,
+com JSON válido e o modelo efetivo igual ao planejado. Nenhum acesso foi
+negado, e `workspaces/C2` continuou limpa. Duas tentativas falharam e foram
+refeitas com `--retry-failed`: uma com o Mac sem rede e outra no limite de uso
+da assinatura. As duas ficam em `outputs/main-C2/failed_attempts/`.
+
+| Modelo | Tratamento | Casos (mediana) | Automatizáveis | Arquivos Vitest | Leituras (mediana) |
+|---|---|---|---|---|---|
+| Opus | T1 | 20 | 92% | 28 | 20 |
+| Opus | T2 | 20 | 93% | 27 | 19 |
+| Opus | T3 | 18 | 95% | 29 | 18 |
+| Sonnet | T1 | 16 | 89% | 26 | 18 |
+| Sonnet | T2 | 17 | 91% | 25 | 18 |
+| Sonnet | T3 | 14 | 94% | 26 | 20 |
+
+A coleta somou cerca de 5,2 horas de execução e US$ 58 equivalentes em API.
+
 **Pendente:**
-- o grupo revisar o prompt da C2. A regra 1 dá o mesmo peso ao documento e ao
-  código e não diz qual prevalece em caso de conflito;
-- aprovar a coleta;
 - adaptar `scripts/evaluation.py`, que hoje lê só `outputs/main`, para incluir
   `outputs/main-C2`;
 - montar o ambiente que executa as suítes contra a implementação de referência.

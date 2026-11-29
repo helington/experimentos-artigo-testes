@@ -98,17 +98,16 @@ da C1: o plano regenerado da C1 é idêntico ao commitado.
       - Opus: 18, 19 e 19 casos (T1, T2 e T3), de 125 a 153 s por rodada;
       - Sonnet: 17, 15 e 11 casos, de 64 a 89 s por rodada;
       - de 91% a 95% dos casos automatizáveis, com um arquivo Vitest por rodada.
-- [ ] Prompt `v1.2.0-c2` revisado pelo grupo. A regra 1 dá o mesmo peso ao
-      documento e ao código e não define precedência entre eles.
-- [ ] Piloto da C2 aprovado pelo grupo e
-      `condition_overrides.C2.preflight_approved: true` registrado.
+- [x] Prompt `v1.2.0-c2` e piloto da C2 aprovados em 28/11/2026, com
+      `condition_overrides.C2.preflight_approved: true` registrado. A regra 1
+      dá o mesmo peso ao documento e ao código e não define precedência entre eles.
 - [ ] Ambiente para executar as suítes contra a implementação de referência
       (API e PostgreSQL), aplicado igualmente às suítes da C1 e da C2.
 
 ### Arquivos congelados (C2)
 
 ```text
-0d3cd634de9fa9ae93dce927a44d2decf450405ef17463b1bcf9368848e11468  configs/experiment.json
+6f43cf4c96ae035867f7a74dca88dc83bf40e20c246d2ba4fc5b0aedaf1a18ba  configs/experiment.json
 d3ff5ab00468f68eb72508921cddf5d934691dd38266f1056e1b77b378767f1a  scripts/experiment.py
 d46e9d0026e55193003bfa4e0157e63e4159239fd34c9e102f4bf071235c5ad9  prompts/base_v1.2.0-c2.txt
 63c8986c876da7fe3a6fd6c5224025faf0938ff3a92190db1c7f0edb37f19484  prompts/system_v1.0.0.txt
