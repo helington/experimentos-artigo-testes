@@ -1,0 +1,324 @@
+{
+  "scenario_id": "C04",
+  "test_cases": [
+    {
+      "test_id": "C04-TC01",
+      "objective": "Verificar que o criador consegue atribuir uma tarefa a outro usuário existente.",
+      "preconditions": "API em execução. Usuários A (criador) e B cadastrados (POST /users) e A autenticado (POST /sessions). Tarefa criada por A (POST /tasks) e ainda sem responsável.",
+      "inputs": "PATCH /tasks/{idTarefa}/assignee com token de A e corpo {\"assigneeId\": \"<id de B>\"}",
+      "steps": [
+        "Cadastrar A e B e autenticar A.",
+        "Criar uma tarefa com o token de A e conferir que assigneeId é null.",
+        "Enviar PATCH /tasks/{id}/assignee com assigneeId = id de B.",
+        "Conferir status e corpo da resposta."
+      ],
+      "expected_result": "HTTP 200; o corpo traz a tarefa com id igual ao da tarefa, creatorId = id de A e assigneeId = id de B.",
+      "requirement_reference": "RF13 - 'O sistema deve permitir atribuir uma tarefa a um usuário existente'; README: 'PATCH /tasks/:id/assignee | assigneeId de um usuário existente | 200 com a tarefa atribuída'",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC02",
+      "objective": "Verificar que o criador consegue trocar o responsável e que a troca aparece nas listagens de atribuídas.",
+      "preconditions": "Usuários A, B e C cadastrados; A autenticado; tarefa de A já atribuída a B.",
+      "inputs": "PATCH /tasks/{id}/assignee com {\"assigneeId\": \"<id de C>\"}; GET /tasks/assigned com os tokens de B e de C",
+      "steps": [
+        "Atribuir a tarefa a B.",
+        "Reatribuir a mesma tarefa a C.",
+        "Consultar GET /tasks/assigned com o token de B.",
+        "Consultar GET /tasks/assigned com o token de C."
+      ],
+      "expected_result": "A reatribuição retorna HTTP 200 com assigneeId = id de C. A lista de B não contém a tarefa; a lista de C contém a tarefa (a consulta de atribuídas considera apenas o responsável atual).",
+      "requirement_reference": "RF13 - '... e trocar o responsável'; RF16; README: 'A consulta de atribuídas considera somente o responsável atual.'",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC03",
+      "objective": "Verificar que o criador pode atribuir a tarefa a si mesmo.",
+      "preconditions": "Usuário A cadastrado e autenticado; tarefa criada por A.",
+      "inputs": "PATCH /tasks/{id}/assignee com {\"assigneeId\": \"<id de A>\"}",
+      "steps": [
+        "Criar a tarefa com o token de A.",
+        "Atribuí-la ao próprio A.",
+        "Consultar GET /tasks/assigned com o token de A."
+      ],
+      "expected_result": "HTTP 200 com assigneeId = creatorId = id de A; a tarefa aparece na lista de atribuídas de A.",
+      "requirement_reference": "RF13; README: 'O criador pode ... trocar o responsável, inclusive atribuir a tarefa a si mesmo.'",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC04",
+      "objective": "Verificar que a atribuição a um usuário inexistente é rejeitada.",
+      "preconditions": "Usuário A cadastrado e autenticado; tarefa criada por A sem responsável.",
+      "inputs": "PATCH /tasks/{id}/assignee com assigneeId = UUID bem formado gerado aleatoriamente e não pertencente a nenhum usuário",
+      "steps": [
+        "Criar a tarefa com o token de A.",
+        "Enviar a atribuição com um UUID aleatório (randomUUID).",
+        "Conferir status e corpo."
+      ],
+      "expected_result": "HTTP 404 com corpo {\"code\":\"ASSIGNEE_NOT_FOUND\"}.",
+      "requirement_reference": "RF14 - 'O sistema deve rejeitar a atribuição se o usuário de destino não existir.'; README: '404 | ... destinatário da atribuição inexistente'; errors.ts: ASSIGNEE_NOT_FOUND → 404",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC05",
+      "objective": "Verificar que a tentativa de atribuir a um destinatário inexistente preserva a atribuição anterior.",
+      "preconditions": "Usuários A e B cadastrados; A autenticado; tarefa de A atribuída a B.",
+      "inputs": "PATCH /tasks/{id}/assignee com assigneeId = UUID inexistente; GET /tasks/assigned com token de B",
+      "steps": [
+        "Atribuir a tarefa a B.",
+        "Tentar reatribuir para um UUID inexistente.",
+        "Consultar a lista de atribuídas de B."
+      ],
+      "expected_result": "A tentativa retorna 404 ASSIGNEE_NOT_FOUND e a tarefa continua na lista de B com assigneeId = id de B.",
+      "requirement_reference": "RF14; README: 'Um destinatário inexistente preserva a atribuição anterior.'",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC06",
+      "objective": "Verificar a rejeição de assigneeId com formato inválido (não UUID).",
+      "preconditions": "Usuário A cadastrado e autenticado; tarefa criada por A.",
+      "inputs": "PATCH /tasks/{id}/assignee com {\"assigneeId\": \"nao-e-um-uuid\"}",
+      "steps": [
+        "Criar a tarefa.",
+        "Enviar a atribuição com um identificador malformado.",
+        "Conferir status e corpo."
+      ],
+      "expected_result": "HTTP 422 com code 'VALIDATION_ERROR' e 'fields' contendo 'assigneeId'.",
+      "requirement_reference": "RF14 (destinatário válido); README: '422 | Campos inválidos, ... ID malformado'; tasks.schemas.ts: assignmentSchema = strictObject({ assigneeId: uuid })",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC07",
+      "objective": "Verificar a rejeição de corpo de atribuição sem assigneeId, com valor nulo ou com campos desconhecidos.",
+      "preconditions": "Usuário A cadastrado e autenticado; tarefa criada por A.",
+      "inputs": "Corpos: {} ; {\"assigneeId\": null} ; {\"assigneeId\": \"<id de A>\", \"extra\": 1}",
+      "steps": [
+        "Criar a tarefa.",
+        "Enviar cada um dos corpos para PATCH /tasks/{id}/assignee.",
+        "Conferir status e code."
+      ],
+      "expected_result": "HTTP 422 com code 'VALIDATION_ERROR' em todos os casos. (A remoção do responsável não é suportada: README informa que a API não fornece remoção de responsável.)",
+      "requirement_reference": "RF13/RF14; README: 'Campos desconhecidos, valores nulos na entrada ... recebem 422'; 'A API não fornece ... remoção de responsável.'",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC08",
+      "objective": "Verificar que o criador pode editar a própria tarefa (controle positivo de RF15).",
+      "preconditions": "Usuário A cadastrado e autenticado; tarefa criada por A.",
+      "inputs": "PATCH /tasks/{id} com {\"title\": \"Título editado pelo criador\"}",
+      "steps": [
+        "Criar a tarefa.",
+        "Editar o título com o token de A."
+      ],
+      "expected_result": "HTTP 200 com title = 'Título editado pelo criador' e creatorId = id de A.",
+      "requirement_reference": "RF15 - 'O sistema deve restringir a edição de tarefas ao criador.'; README: 'O criador pode editar ...'",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC09",
+      "objective": "Verificar que o responsável (não criador) não pode editar a tarefa e que ela permanece inalterada.",
+      "preconditions": "Usuários A e B cadastrados e autenticados; tarefa de A com título original atribuída a B.",
+      "inputs": "PATCH /tasks/{id} com token de B e corpo {\"title\": \"Alterado pelo responsável\"}; também {\"status\": \"DONE\"}",
+      "steps": [
+        "A cria a tarefa e a atribui a B.",
+        "B tenta editar o título.",
+        "B tenta alterar o status.",
+        "B consulta GET /tasks/assigned."
+      ],
+      "expected_result": "Ambas as tentativas retornam HTTP 403 com {\"code\":\"FORBIDDEN\"}. Na lista de B a tarefa mantém o título original e status 'TODO'.",
+      "requirement_reference": "RF15; README: '403 | Usuário autenticado sem permissão para a mutação'; tasks.service.ts requireCreator",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC10",
+      "objective": "Verificar que um usuário sem relação com a tarefa não pode editá-la.",
+      "preconditions": "Usuários A e C cadastrados e autenticados; tarefa criada por A, sem atribuição a C.",
+      "inputs": "PATCH /tasks/{id} com token de C e {\"description\": \"Intrusão\"}",
+      "steps": [
+        "A cria a tarefa.",
+        "C tenta editar a descrição."
+      ],
+      "expected_result": "HTTP 403 com {\"code\":\"FORBIDDEN\"}.",
+      "requirement_reference": "RF15; README: tabela de erros, 403",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC11",
+      "objective": "Verificar que um não criador (inclusive o responsável atual) não pode trocar o responsável.",
+      "preconditions": "Usuários A, B e C cadastrados; A e B autenticados; tarefa de A atribuída a B.",
+      "inputs": "PATCH /tasks/{id}/assignee com token de B e {\"assigneeId\": \"<id de C>\"}",
+      "steps": [
+        "A cria a tarefa e a atribui a B.",
+        "B tenta reatribuir para C.",
+        "Consultar as listas de atribuídas de B e C."
+      ],
+      "expected_result": "HTTP 403 com {\"code\":\"FORBIDDEN\"}; a tarefa continua atribuída a B (presente na lista de B e ausente na de C).",
+      "requirement_reference": "RF13/RF15; README: 'O criador pode ... trocar o responsável'; tasks.service.ts assign → requireCreator",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": "O documento de requisitos não define explicitamente quem pode atribuir; o oráculo 403 vem do README/código."
+    },
+    {
+      "test_id": "C04-TC12",
+      "objective": "Verificar que um não criador não pode excluir a tarefa.",
+      "preconditions": "Usuários A e B autenticados; tarefa de A atribuída a B.",
+      "inputs": "DELETE /tasks/{id} com token de B",
+      "steps": [
+        "A cria a tarefa e a atribui a B.",
+        "B tenta excluir a tarefa.",
+        "B consulta GET /tasks/assigned."
+      ],
+      "expected_result": "HTTP 403 com {\"code\":\"FORBIDDEN\"}; a tarefa continua na lista de atribuídas de B.",
+      "requirement_reference": "README: 'O criador pode editar, excluir logicamente e trocar o responsável'; '403 | Usuário autenticado sem permissão para a mutação'. (RF15 cita apenas edição.)",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": "Restrição de exclusão ao criador não consta no documento de requisitos; oráculo derivado do README/código."
+    },
+    {
+      "test_id": "C04-TC13",
+      "objective": "Verificar que GET /tasks/assigned lista apenas as tarefas atribuídas ao usuário autenticado, ordenadas por ID.",
+      "preconditions": "Usuários A, B e C cadastrados e autenticados.",
+      "inputs": "A cria 3 tarefas atribuídas a B, 1 tarefa atribuída a C e 1 tarefa sem responsável; GET /tasks/assigned com token de B e com token de A",
+      "steps": [
+        "Criar as tarefas e as atribuições com o token de A.",
+        "Consultar a lista de B.",
+        "Consultar a lista de A."
+      ],
+      "expected_result": "HTTP 200. A lista de B é um array contendo exatamente as 3 tarefas atribuídas a B, todas com assigneeId = id de B, ordenadas por id crescente. A lista de A (criador sem atribuições) é [].",
+      "requirement_reference": "RF16 - 'O sistema deve listar as tarefas atribuídas ao usuário autenticado.'; README: 'Ambas ordenam os resultados por ID'; 'As listagens devolvem arrays, inclusive [] quando vazias.'",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC14",
+      "objective": "Verificar que a lista de atribuídas de um usuário sem atribuições é vazia.",
+      "preconditions": "Usuário recém-cadastrado e autenticado.",
+      "inputs": "GET /tasks/assigned",
+      "steps": [
+        "Cadastrar e autenticar um novo usuário.",
+        "Consultar GET /tasks/assigned."
+      ],
+      "expected_result": "HTTP 200 com corpo [].",
+      "requirement_reference": "RF16; README: 'As listagens devolvem arrays, inclusive [] quando vazias.'",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC15",
+      "objective": "Verificar que tarefas excluídas logicamente não aparecem na lista de atribuídas e passam a responder 404 na atribuição.",
+      "preconditions": "Usuários A e B autenticados; tarefa de A atribuída a B.",
+      "inputs": "DELETE /tasks/{id} com token de A; GET /tasks/assigned com token de B; PATCH /tasks/{id}/assignee com token de A",
+      "steps": [
+        "A cria e atribui a tarefa a B.",
+        "A exclui a tarefa.",
+        "B consulta a lista de atribuídas.",
+        "A tenta reatribuir a tarefa excluída."
+      ],
+      "expected_result": "Exclusão retorna 204; a lista de B não contém a tarefa; a atribuição retorna HTTP 404 com {\"code\":\"TASK_NOT_FOUND\"}.",
+      "requirement_reference": "RF16; README: 'Uma tarefa excluída passa a responder 404 nas mutações.'; tasks.repository.ts assigned (deletedAt: null)",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC16",
+      "objective": "Verificar que a atribuição de tarefa inexistente retorna 404.",
+      "preconditions": "Usuários A e B cadastrados; A autenticado.",
+      "inputs": "PATCH /tasks/{UUID aleatório}/assignee com {\"assigneeId\": \"<id de B>\"}",
+      "steps": [
+        "Gerar um UUID aleatório como id de tarefa.",
+        "Enviar a atribuição com token de A."
+      ],
+      "expected_result": "HTTP 404 com {\"code\":\"TASK_NOT_FOUND\"}.",
+      "requirement_reference": "RF13 ('tarefa existente' implícito); README: '404 | Tarefa inexistente ou excluída'",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC17",
+      "objective": "Verificar que as operações de atribuição e listagem de atribuídas exigem autenticação.",
+      "preconditions": "Usuários A e B cadastrados; tarefa criada por A.",
+      "inputs": "GET /tasks/assigned sem Authorization; PATCH /tasks/{id}/assignee sem Authorization; GET /tasks/assigned com token revogado após DELETE /sessions",
+      "steps": [
+        "Chamar GET /tasks/assigned sem token.",
+        "Chamar PATCH /tasks/{id}/assignee sem token.",
+        "Fazer logout de B e chamar GET /tasks/assigned com o token revogado."
+      ],
+      "expected_result": "HTTP 401 com {\"code\":\"INVALID_SESSION\"} em todas as chamadas.",
+      "requirement_reference": "RF16 ('usuário autenticado'); RF08 como dependência; README: '401 | ... token ausente, inválido, expirado ou revogado'",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC18",
+      "objective": "Verificar que o responsável, após receber a tarefa, continua sem permissão de edição mesmo que a tarefa seja reatribuída ao criador (edição depende apenas da autoria).",
+      "preconditions": "Usuários A e B autenticados; tarefa de A atribuída a B e depois reatribuída a A.",
+      "inputs": "PATCH /tasks/{id} com token de A após reatribuições",
+      "steps": [
+        "A atribui a B e depois reatribui a si mesmo.",
+        "A edita o título.",
+        "B tenta editar o título."
+      ],
+      "expected_result": "Edição de A retorna 200; tentativa de B retorna 403 FORBIDDEN.",
+      "requirement_reference": "RF13, RF15",
+      "automation_file": "tests/c04-atribuicao-permissoes.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C04-TC19",
+      "objective": "Verificar a atribuição concorrente/simultânea e o comportamento ao excluir o usuário destinatário.",
+      "preconditions": "Não há endpoint de exclusão de usuário nem regra de concorrência para atribuição no documento.",
+      "inputs": "N/A",
+      "steps": [
+        "Tentar identificar no documento/codebase o comportamento esperado para atribuição a usuário que deixa de existir ou atribuições simultâneas."
+      ],
+      "expected_result": "Não determinado: o documento de requisitos não especifica; a API não expõe exclusão de usuários.",
+      "requirement_reference": "RF14 (parcial)",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Não há endpoint para remover usuários nem regra documentada para concorrência; qualquer oráculo seria inventado."
+    }
+  ],
+  "automation_files": [
+    {
+      "path": "tests/c04-atribuicao-permissoes.test.ts",
+      "content": "import { describe, it, expect } from 'vitest';\nimport { randomUUID } from 'node:crypto';\n\n// Contrato HTTP extraído do README.md e de backend/src (rotas, schemas e middleware de erros).\nconst BASE_URL = process.env.API_URL ?? 'http://localhost:3000';\n\ntype Json = any;\n\nasync function call(method: string, path: string, opts: { token?: string; body?: unknown } = {}) {\n  const headers: Record<string, string> = {};\n  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';\n  if (opts.token) headers['Authorization'] = `Bearer ${opts.token}`;\n  const res = await fetch(`${BASE_URL}${path}`, {\n    method,\n    headers,\n    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,\n  });\n  const text = await res.text();\n  let body: Json = null;\n  if (text) {\n    try { body = JSON.parse(text); } catch { body = text; }\n  }\n  return { status: res.status, body };\n}\n\ninterface User { id: string; email: string; token: string }\n\nasync function newUser(label: string): Promise<User> {\n  const email = `c04-${label}-${randomUUID()}@example.com`;\n  const password = 'senhaSegura123';\n  const reg = await call('POST', '/users', { body: { name: `Usuário ${label}`, email, password } });\n  expect(reg.status).toBe(201);\n  const login = await call('POST', '/sessions', { body: { email, password } });\n  expect(login.status).toBe(201);\n  return { id: reg.body.id, email, token: login.body.token };\n}\n\nasync function newTask(owner: User, title = 'Tarefa C04') {\n  const res = await call('POST', '/tasks', { token: owner.token, body: { title, description: 'Descrição' } });\n  expect(res.status).toBe(201);\n  return res.body as Json;\n}\n\nfunction assign(actor: User, taskId: string, assigneeId: unknown) {\n  return call('PATCH', `/tasks/${taskId}/assignee`, { token: actor.token, body: { assigneeId } });\n}\n\nasync function assignedIds(user: User): Promise<string[]> {\n  const res = await call('GET', '/tasks/assigned', { token: user.token });\n  expect(res.status).toBe(200);\n  expect(Array.isArray(res.body)).toBe(true);\n  return (res.body as Json[]).map(t => t.id);\n}\n\ndescribe('C04 — Atribuição e permissões', () => {\n  it('C04-TC01: criador atribui tarefa a usuário existente', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const task = await newTask(a);\n    expect(task.assigneeId).toBeNull();\n    const res = await assign(a, task.id, b.id);\n    expect(res.status).toBe(200);\n    expect(res.body.id).toBe(task.id);\n    expect(res.body.creatorId).toBe(a.id);\n    expect(res.body.assigneeId).toBe(b.id);\n  });\n\n  it('C04-TC02: criador troca o responsável e as listagens refletem o responsável atual', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const c = await newUser('c');\n    const task = await newTask(a);\n    expect((await assign(a, task.id, b.id)).status).toBe(200);\n    const res = await assign(a, task.id, c.id);\n    expect(res.status).toBe(200);\n    expect(res.body.assigneeId).toBe(c.id);\n    expect(await assignedIds(b)).not.toContain(task.id);\n    expect(await assignedIds(c)).toContain(task.id);\n  });\n\n  it('C04-TC03: criador atribui a tarefa a si mesmo', async () => {\n    const a = await newUser('a');\n    const task = await newTask(a);\n    const res = await assign(a, task.id, a.id);\n    expect(res.status).toBe(200);\n    expect(res.body.assigneeId).toBe(a.id);\n    expect(res.body.creatorId).toBe(a.id);\n    expect(await assignedIds(a)).toContain(task.id);\n  });\n\n  it('C04-TC04: atribuição a usuário inexistente é rejeitada com 404 ASSIGNEE_NOT_FOUND', async () => {\n    const a = await newUser('a');\n    const task = await newTask(a);\n    const res = await assign(a, task.id, randomUUID());\n    expect(res.status).toBe(404);\n    expect(res.body).toEqual({ code: 'ASSIGNEE_NOT_FOUND' });\n  });\n\n  it('C04-TC05: destinatário inexistente preserva a atribuição anterior', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const task = await newTask(a);\n    expect((await assign(a, task.id, b.id)).status).toBe(200);\n    const res = await assign(a, task.id, randomUUID());\n    expect(res.status).toBe(404);\n    expect(res.body.code).toBe('ASSIGNEE_NOT_FOUND');\n    const list = await call('GET', '/tasks/assigned', { token: b.token });\n    const found = (list.body as Json[]).find(t => t.id === task.id);\n    expect(found).toBeDefined();\n    expect(found.assigneeId).toBe(b.id);\n  });\n\n  it('C04-TC06: assigneeId malformado retorna 422', async () => {\n    const a = await newUser('a');\n    const task = await newTask(a);\n    const res = await assign(a, task.id, 'nao-e-um-uuid');\n    expect(res.status).toBe(422);\n    expect(res.body.code).toBe('VALIDATION_ERROR');\n    expect(res.body.fields).toContain('assigneeId');\n  });\n\n  it('C04-TC07: corpo de atribuição ausente, nulo ou com campo desconhecido retorna 422', async () => {\n    const a = await newUser('a');\n    const task = await newTask(a);\n    const bodies: unknown[] = [{}, { assigneeId: null }, { assigneeId: a.id, extra: 1 }];\n    for (const body of bodies) {\n      const res = await call('PATCH', `/tasks/${task.id}/assignee`, { token: a.token, body });\n      expect(res.status).toBe(422);\n      expect(res.body.code).toBe('VALIDATION_ERROR');\n    }\n  });\n\n  it('C04-TC08: criador edita a própria tarefa', async () => {\n    const a = await newUser('a');\n    const task = await newTask(a);\n    const res = await call('PATCH', `/tasks/${task.id}`, { token: a.token, body: { title: 'Título editado pelo criador' } });\n    expect(res.status).toBe(200);\n    expect(res.body.title).toBe('Título editado pelo criador');\n    expect(res.body.creatorId).toBe(a.id);\n  });\n\n  it('C04-TC09: responsável não criador não pode editar e a tarefa permanece inalterada', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const task = await newTask(a, 'Título original');\n    expect((await assign(a, task.id, b.id)).status).toBe(200);\n\n    const r1 = await call('PATCH', `/tasks/${task.id}`, { token: b.token, body: { title: 'Alterado pelo responsável' } });\n    expect(r1.status).toBe(403);\n    expect(r1.body).toEqual({ code: 'FORBIDDEN' });\n\n    const r2 = await call('PATCH', `/tasks/${task.id}`, { token: b.token, body: { status: 'DONE' } });\n    expect(r2.status).toBe(403);\n    expect(r2.body).toEqual({ code: 'FORBIDDEN' });\n\n    const list = await call('GET', '/tasks/assigned', { token: b.token });\n    const found = (list.body as Json[]).find(t => t.id === task.id);\n    expect(found).toBeDefined();\n    expect(found.title).toBe('Título original');\n    expect(found.status).toBe('TODO');\n  });\n\n  it('C04-TC10: usuário sem relação com a tarefa não pode editá-la', async () => {\n    const a = await newUser('a');\n    const c = await newUser('c');\n    const task = await newTask(a);\n    const res = await call('PATCH', `/tasks/${task.id}`, { token: c.token, body: { description: 'Intrusão' } });\n    expect(res.status).toBe(403);\n    expect(res.body).toEqual({ code: 'FORBIDDEN' });\n  });\n\n  it('C04-TC11: não criador não pode trocar o responsável', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const c = await newUser('c');\n    const task = await newTask(a);\n    expect((await assign(a, task.id, b.id)).status).toBe(200);\n    const res = await assign(b, task.id, c.id);\n    expect(res.status).toBe(403);\n    expect(res.body).toEqual({ code: 'FORBIDDEN' });\n    expect(await assignedIds(b)).toContain(task.id);\n    expect(await assignedIds(c)).not.toContain(task.id);\n  });\n\n  it('C04-TC12: não criador não pode excluir a tarefa', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const task = await newTask(a);\n    expect((await assign(a, task.id, b.id)).status).toBe(200);\n    const res = await call('DELETE', `/tasks/${task.id}`, { token: b.token });\n    expect(res.status).toBe(403);\n    expect(res.body).toEqual({ code: 'FORBIDDEN' });\n    expect(await assignedIds(b)).toContain(task.id);\n  });\n\n  it('C04-TC13: lista somente as tarefas atribuídas ao usuário autenticado, ordenadas por ID', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const c = await newUser('c');\n    const forB: string[] = [];\n    for (let i = 0; i < 3; i++) {\n      const t = await newTask(a, `Tarefa B ${i}`);\n      expect((await assign(a, t.id, b.id)).status).toBe(200);\n      forB.push(t.id);\n    }\n    const forC = await newTask(a, 'Tarefa C');\n    expect((await assign(a, forC.id, c.id)).status).toBe(200);\n    await newTask(a, 'Sem responsável');\n\n    const res = await call('GET', '/tasks/assigned', { token: b.token });\n    expect(res.status).toBe(200);\n    const list = res.body as Json[];\n    expect(list.map(t => t.id).slice().sort()).toEqual(forB.slice().sort());\n    for (const t of list) expect(t.assigneeId).toBe(b.id);\n    const ids = list.map(t => t.id);\n    expect(ids).toEqual(ids.slice().sort());\n\n    const listA = await call('GET', '/tasks/assigned', { token: a.token });\n    expect(listA.status).toBe(200);\n    expect(listA.body).toEqual([]);\n  });\n\n  it('C04-TC14: usuário sem atribuições recebe lista vazia', async () => {\n    const u = await newUser('vazio');\n    const res = await call('GET', '/tasks/assigned', { token: u.token });\n    expect(res.status).toBe(200);\n    expect(res.body).toEqual([]);\n  });\n\n  it('C04-TC15: tarefa excluída some da lista de atribuídas e responde 404 na atribuição', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const task = await newTask(a);\n    expect((await assign(a, task.id, b.id)).status).toBe(200);\n    const del = await call('DELETE', `/tasks/${task.id}`, { token: a.token });\n    expect(del.status).toBe(204);\n    expect(await assignedIds(b)).not.toContain(task.id);\n    const res = await assign(a, task.id, b.id);\n    expect(res.status).toBe(404);\n    expect(res.body).toEqual({ code: 'TASK_NOT_FOUND' });\n  });\n\n  it('C04-TC16: atribuição de tarefa inexistente retorna 404 TASK_NOT_FOUND', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const res = await assign(a, randomUUID(), b.id);\n    expect(res.status).toBe(404);\n    expect(res.body).toEqual({ code: 'TASK_NOT_FOUND' });\n  });\n\n  it('C04-TC17: atribuição e listagem de atribuídas exigem autenticação', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const task = await newTask(a);\n\n    const r1 = await call('GET', '/tasks/assigned');\n    expect(r1.status).toBe(401);\n    expect(r1.body).toEqual({ code: 'INVALID_SESSION' });\n\n    const r2 = await call('PATCH', `/tasks/${task.id}/assignee`, { body: { assigneeId: b.id } });\n    expect(r2.status).toBe(401);\n    expect(r2.body).toEqual({ code: 'INVALID_SESSION' });\n\n    const logout = await call('DELETE', '/sessions', { token: b.token });\n    expect(logout.status).toBe(204);\n    const r3 = await call('GET', '/tasks/assigned', { token: b.token });\n    expect(r3.status).toBe(401);\n    expect(r3.body).toEqual({ code: 'INVALID_SESSION' });\n  });\n\n  it('C04-TC18: permissão de edição depende da autoria, não do responsável', async () => {\n    const a = await newUser('a');\n    const b = await newUser('b');\n    const task = await newTask(a);\n    expect((await assign(a, task.id, b.id)).status).toBe(200);\n    expect((await assign(a, task.id, a.id)).status).toBe(200);\n    const ok = await call('PATCH', `/tasks/${task.id}`, { token: a.token, body: { title: 'Editado após reatribuição' } });\n    expect(ok.status).toBe(200);\n    expect(ok.body.title).toBe('Editado após reatribuição');\n    expect(ok.body.assigneeId).toBe(a.id);\n    const denied = await call('PATCH', `/tasks/${task.id}`, { token: b.token, body: { title: 'Tentativa de B' } });\n    expect(denied.status).toBe(403);\n    expect(denied.body).toEqual({ code: 'FORBIDDEN' });\n  });\n});\n"
+    }
+  ],
+  "gaps": [
+    "O documento de requisitos não define o contrato HTTP (rotas, payloads, status e códigos de erro); todos os oráculos técnicos foram tirados do README e do código (PATCH /tasks/:id/assignee, GET /tasks/assigned, 403 FORBIDDEN, 404 ASSIGNEE_NOT_FOUND/TASK_NOT_FOUND, 422 VALIDATION_ERROR).",
+    "RF15 restringe só a 'edição' ao criador. O documento não diz se atribuir/trocar o responsável ou excluir também ficam restritos ao criador; a restrição (403) vem do README/código.",
+    "O documento não diz se o responsável (assignee) pode alterar campos da tarefa, por exemplo o status; a implementação nega toda edição a quem não é o criador.",
+    "A API não tem endpoint para consultar uma tarefa individual. A persistência (atribuição preservada, tarefa inalterada após 403) só é verificada indiretamente por GET /tasks/assigned, exigindo que a tarefa esteja atribuída a quem consulta.",
+    "Remover o responsável (desatribuir) não é suportado: assigneeId null recebe 422. O documento não diz se a desatribuição deveria existir.",
+    "A ordenação da lista de atribuídas (por ID) e o formato vazio ([]) vêm do README, não do documento de requisitos. A comparação de ordem nos testes supõe que a ordem do UUID no PostgreSQL coincide com a ordem lexicográfica da string hexadecimal minúscula.",
+    "O documento não define precedência de erros (por exemplo: não criador atribuindo a destinatário inexistente; tarefa excluída versus falta de permissão). Pelo código, a ordem é 404 de tarefa > 403 > 404 de destinatário, mas isso não foi testado por não estar documentado.",
+    "Não há endpoint de exclusão de usuário nem regra para atribuições concorrentes, por isso o comportamento de destinatário que deixa de existir não pode ser especificado.",
+    "A URL base da API é tomada da variável de ambiente API_URL (padrão http://localhost:3000, segundo o README). Os testes exigem a API e o banco em execução, e não há configuração de Vitest no repositório."
+  ]
+}

@@ -1,0 +1,287 @@
+{
+  "scenario_id": "C01",
+  "test_cases": [
+    {
+      "test_id": "C01-TC-01",
+      "objective": "Verificar que um cadastro com nome, e-mail válido e senha com 8+ caracteres é aceito, sem autenticação, e retorna os dados públicos do usuário.",
+      "preconditions": "API em execução com banco migrado; e-mail ainda não cadastrado; requisição sem cabeçalho Authorization.",
+      "inputs": "POST /users {name:'Maria Silva', email:<único>, password:'senhaSegura123'}",
+      "steps": [
+        "Gerar e-mail único",
+        "Enviar POST /users com Content-Type application/json, sem Authorization",
+        "Inspecionar status e corpo"
+      ],
+      "expected_result": "HTTP 201; corpo JSON com id (UUID), name='Maria Silva' e email igual ao enviado (em minúsculas); o corpo não contém password nem passwordHash.",
+      "requirement_reference": "Sessão 1: 'Nome, e-mail e senha.' README: 'POST /users ... 201 com id, name, email'; 'Cadastro e login são públicos'.",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-02",
+      "objective": "Rejeitar cadastro com e-mail fora do formato de e-mail.",
+      "preconditions": "API em execução.",
+      "inputs": "POST /users com email em: 'semarroba', 'usuario@', '@dominio.com', 'usuario dominio.com', '' (vazio).",
+      "steps": [
+        "Para cada e-mail inválido, enviar POST /users com name e password válidos",
+        "Inspecionar status e corpo"
+      ],
+      "expected_result": "HTTP 422 com code 'VALIDATION_ERROR' e fields contendo 'email'; nenhum usuário é criado.",
+      "requirement_reference": "Sessão 1: 'O e-mail tem que ter formato de e-mail mesmo.' README: 422 'Campos inválidos'; falhas de schema incluem fields.",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-03",
+      "objective": "Impedir segundo cadastro com e-mail já existente.",
+      "preconditions": "Usuário já cadastrado com um e-mail E.",
+      "inputs": "Segundo POST /users com o mesmo e-mail E (nome e senha válidos, podem diferir).",
+      "steps": [
+        "Cadastrar usuário com E (201)",
+        "Enviar novo POST /users com E",
+        "Inspecionar status e corpo"
+      ],
+      "expected_result": "HTTP 409 com corpo {code:'EMAIL_IN_USE'}.",
+      "requirement_reference": "Sessão 1: 'se já tiver uma conta com ele, barra o outro cadastro.' README: 409 'E-mail já cadastrado'.",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-04",
+      "objective": "Impedir cadastro duplicado quando o e-mail difere apenas por caixa.",
+      "preconditions": "Usuário cadastrado com e-mail em minúsculas.",
+      "inputs": "Segundo POST /users com o mesmo e-mail em maiúsculas/misto.",
+      "steps": [
+        "Cadastrar com 'abc@example.com'",
+        "Cadastrar com 'ABC@Example.COM'",
+        "Inspecionar resposta"
+      ],
+      "expected_result": "HTTP 409 com {code:'EMAIL_IN_USE'}.",
+      "requirement_reference": "README: '409 | E-mail já cadastrado, inclusive com diferença apenas de caixa'; 'O e-mail é validado e armazenado em minúsculas'. (O documento de requisitos não menciona caixa.)",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-05",
+      "objective": "Normalização do e-mail: o e-mail retornado/armazenado vem em minúsculas.",
+      "preconditions": "E-mail ainda não cadastrado.",
+      "inputs": "email com letras maiúsculas, ex.: 'Mixed.Case.<uuid>@Example.COM'.",
+      "steps": [
+        "Enviar POST /users",
+        "Inspecionar campo email da resposta"
+      ],
+      "expected_result": "HTTP 201 e campo email igual ao e-mail enviado convertido para minúsculas.",
+      "requirement_reference": "README: 'O e-mail é validado e armazenado em minúsculas.' (somente codebase/README; não consta do documento de requisitos).",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-06",
+      "objective": "Rejeitar senha com menos de 8 caracteres (limite inferior: 7).",
+      "preconditions": "API em execução.",
+      "inputs": "password com 7 caracteres, ex.: 'abc1234'; também senha vazia.",
+      "steps": [
+        "Enviar POST /users com senha de 7 caracteres",
+        "Enviar POST /users com senha vazia",
+        "Inspecionar resposta"
+      ],
+      "expected_result": "HTTP 422; para senha de 7 caracteres o corpo é {code:'PASSWORD_TOO_SHORT', fields:['password']}. Nenhum usuário criado (o mesmo e-mail pode ser cadastrado depois com senha válida).",
+      "requirement_reference": "Sessão 1: 'Pelo menos oito.' README: exemplo de senha de sete caracteres → PASSWORD_TOO_SHORT.",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-07",
+      "objective": "Aceitar senha com exatamente 8 caracteres (limite).",
+      "preconditions": "E-mail inédito.",
+      "inputs": "password='abcd1234' (8 caracteres).",
+      "steps": [
+        "Enviar POST /users",
+        "Inspecionar resposta"
+      ],
+      "expected_result": "HTTP 201 com id, name, email.",
+      "requirement_reference": "Sessão 1: 'Pelo menos oito.'",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-08",
+      "objective": "Contagem do mínimo da senha em pontos de código Unicode e preservação de espaços.",
+      "preconditions": "E-mails inéditos.",
+      "inputs": "(a) 8 emojis '😀' x8 (16 unidades UTF-16); (b) 7 emojis; (c) 'abcdefg ' (7 letras + espaço final); (d) 'abcdefg' + 1 espaço inicial.",
+      "steps": [
+        "Enviar POST /users para cada senha",
+        "Inspecionar status"
+      ],
+      "expected_result": "(a) 201; (b) 422 PASSWORD_TOO_SHORT; (c) 201 (espaços preservados contam); (d) 201.",
+      "requirement_reference": "README: 'A senha preserva os espaços e exige oito pontos de código Unicode.' (detalhe presente apenas no README; o documento de requisitos diz só 'pelo menos oito').",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-09",
+      "objective": "Rejeitar cadastro sem algum dos campos obrigatórios (name, email, password).",
+      "preconditions": "API em execução.",
+      "inputs": "Corpos omitindo, um por vez, name, email ou password.",
+      "steps": [
+        "Enviar POST /users sem o campo",
+        "Inspecionar status e fields"
+      ],
+      "expected_result": "HTTP 422 com fields contendo o campo ausente (para password ausente, o code esperado é 'VALIDATION_ERROR').",
+      "requirement_reference": "Sessão 1: 'Nome, e-mail e senha.' README: 422 'Campos inválidos'.",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-10",
+      "objective": "Rejeitar nome vazio ou só com espaços.",
+      "preconditions": "API em execução.",
+      "inputs": "name='' e name='   '.",
+      "steps": [
+        "Enviar POST /users com name vazio/branco, e-mail e senha válidos",
+        "Inspecionar resposta"
+      ],
+      "expected_result": "HTTP 422, fields contendo 'name'.",
+      "requirement_reference": "README: 'Nome e título têm os espaços das extremidades removidos e devem conter texto.' (o documento de requisitos só exige não-vazio explicitamente para título de tarefa).",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-11",
+      "objective": "Remover espaços das extremidades do nome.",
+      "preconditions": "E-mail inédito.",
+      "inputs": "name='  Ana Souza  '.",
+      "steps": [
+        "Enviar POST /users",
+        "Inspecionar campo name"
+      ],
+      "expected_result": "HTTP 201 e name='Ana Souza'.",
+      "requirement_reference": "README: 'Nome ... têm os espaços das extremidades removidos'.",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-12",
+      "objective": "Rejeitar campos desconhecidos, atributos internos (ex.: id), valores nulos e tipos incorretos.",
+      "preconditions": "API em execução.",
+      "inputs": "Corpos válidos acrescidos de {id:<uuid>} ou {role:'admin'}; ou com name/email/password = null; ou name=123.",
+      "steps": [
+        "Enviar cada corpo",
+        "Inspecionar status e fields"
+      ],
+      "expected_result": "HTTP 422 em todos os casos.",
+      "requirement_reference": "README: 'Campos desconhecidos, valores nulos na entrada e tentativas de definir atributos internos recebem 422.'",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-13",
+      "objective": "Rejeitar JSON sintaticamente inválido no cadastro.",
+      "preconditions": "API em execução.",
+      "inputs": "Corpo bruto '{\"name\":' com Content-Type application/json.",
+      "steps": [
+        "Enviar POST /users com corpo malformado",
+        "Inspecionar resposta"
+      ],
+      "expected_result": "HTTP 400 com {code:'INVALID_JSON'}.",
+      "requirement_reference": "README: '400 | JSON sintaticamente inválido'.",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-14",
+      "objective": "Cadastros simultâneos com o mesmo e-mail: apenas um é aceito.",
+      "preconditions": "E-mail inédito.",
+      "inputs": "5 requisições POST /users simultâneas com o mesmo e-mail.",
+      "steps": [
+        "Disparar as requisições em paralelo",
+        "Coletar status"
+      ],
+      "expected_result": "Exatamente uma resposta 201; as demais 409 com code 'EMAIL_IN_USE'.",
+      "requirement_reference": "Sessão 1: 'se já tiver uma conta com ele, barra o outro cadastro.' README: 'Uma restrição única no PostgreSQL protege cadastros simultâneos.'",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-15",
+      "objective": "Conta cadastrada pode ser usada para autenticação com a senha informada (credenciais persistidas corretamente).",
+      "preconditions": "Usuário recém-cadastrado; contrato de POST /sessions (README) disponível. Dependência do cenário de login, sem testá-lo em si.",
+      "inputs": "POST /sessions {email, password} com as credenciais do cadastro.",
+      "steps": [
+        "Cadastrar usuário",
+        "Enviar POST /sessions com as mesmas credenciais",
+        "Verificar resposta"
+      ],
+      "expected_result": "HTTP 201 com token e expiresAt.",
+      "requirement_reference": "Sessão 2: 'eu entro com o e-mail e a senha da conta? Isso.' README: 'POST /sessions ... 201 com token, expiresAt'.",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-16",
+      "objective": "Cadastro duplicado rejeitado não altera a conta original (a senha original continua válida e a da tentativa rejeitada não).",
+      "preconditions": "Usuário cadastrado com senha P1.",
+      "inputs": "Segundo POST /users com mesmo e-mail e senha P2 diferente; depois POST /sessions com P1 e com P2.",
+      "steps": [
+        "Cadastrar com P1",
+        "Tentar cadastrar com P2 (409)",
+        "Login com P1",
+        "Login com P2"
+      ],
+      "expected_result": "Login com P1 retorna 201; login com P2 retorna 401.",
+      "requirement_reference": "Sessão 1: 'barra o outro cadastro.' README: 401 'Credenciais incorretas'.",
+      "automation_file": "tests/c01-user-registration.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C01-TC-17",
+      "objective": "Verificar que a senha é armazenada como hash scrypt com salt individual (não em texto puro).",
+      "preconditions": "Acesso ao banco PostgreSQL da aplicação.",
+      "inputs": "Dois usuários cadastrados com a mesma senha.",
+      "steps": [
+        "Cadastrar dois usuários com a mesma senha",
+        "Consultar a coluna passwordHash no banco",
+        "Comparar valores com a senha e entre si"
+      ],
+      "expected_result": "passwordHash não contém a senha em texto puro, tem formato 'salt:hash' e é diferente entre os dois usuários.",
+      "requirement_reference": "README: 'O banco armazena o resultado do scrypt com salt aleatório individual.' (o documento de requisitos não trata de armazenamento de senha).",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Exige acesso direto ao banco, que não faz parte do contrato de API; não há endpoint que exponha o hash."
+    }
+  ],
+  "automation_files": [
+    {
+      "path": "tests/c01-user-registration.test.ts",
+      "content": "import { describe, it, expect } from 'vitest';\nimport { randomUUID } from 'node:crypto';\n\n// Base da API em execução (README: http://localhost:3000). Pode ser sobrescrita por API_BASE_URL.\nconst BASE_URL = process.env.API_BASE_URL ?? 'http://localhost:3000';\nconst TIMEOUT = 60_000; // o hash scrypt do cadastro é custoso\n\nconst uniqueEmail = (prefix = 'user') => `${prefix}.${randomUUID()}@example.com`;\n\nconst validBody = (overrides: Record<string, unknown> = {}) => ({\n  name: 'Maria Silva',\n  email: uniqueEmail(),\n  password: 'senhaSegura123',\n  ...overrides,\n});\n\nasync function post(path: string, body: unknown) {\n  const res = await fetch(`${BASE_URL}${path}`, {\n    method: 'POST',\n    headers: { 'Content-Type': 'application/json' },\n    body: JSON.stringify(body),\n  });\n  const text = await res.text();\n  let json: any = undefined;\n  try { json = text ? JSON.parse(text) : undefined; } catch { /* corpo não JSON */ }\n  return { status: res.status, body: json };\n}\n\nconst register = (body: unknown) => post('/users', body);\n\nconst UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\n\ndescribe('C01 — Cadastro de usuários (POST /users)', () => {\n  it('C01-TC-01: cadastro válido retorna 201 com id, name, email e sem dados de senha', async () => {\n    const body = validBody();\n    const res = await register(body);\n    expect(res.status).toBe(201);\n    expect(res.body.id).toMatch(UUID_RE);\n    expect(res.body.name).toBe('Maria Silva');\n    expect(res.body.email).toBe(body.email.toLowerCase());\n    expect(res.body).not.toHaveProperty('password');\n    expect(res.body).not.toHaveProperty('passwordHash');\n  }, TIMEOUT);\n\n  it.each(['semarroba', 'usuario@', '@dominio.com', 'usuario dominio.com', ''])(\n    'C01-TC-02: rejeita e-mail em formato inválido (%j)',\n    async (email) => {\n      const res = await register(validBody({ email }));\n      expect(res.status).toBe(422);\n      expect(res.body.code).toBe('VALIDATION_ERROR');\n      expect(res.body.fields).toContain('email');\n    },\n    TIMEOUT,\n  );\n\n  it('C01-TC-03: bloqueia segundo cadastro com o mesmo e-mail', async () => {\n    const email = uniqueEmail();\n    expect((await register(validBody({ email }))).status).toBe(201);\n    const second = await register(validBody({ email, name: 'Outra Pessoa', password: 'outraSenha456' }));\n    expect(second.status).toBe(409);\n    expect(second.body).toEqual({ code: 'EMAIL_IN_USE' });\n  }, TIMEOUT);\n\n  it('C01-TC-04: bloqueia e-mail duplicado que difere apenas por caixa', async () => {\n    const email = uniqueEmail('lower');\n    expect((await register(validBody({ email }))).status).toBe(201);\n    const second = await register(validBody({ email: email.toUpperCase() }));\n    expect(second.status).toBe(409);\n    expect(second.body).toEqual({ code: 'EMAIL_IN_USE' });\n  }, TIMEOUT);\n\n  it('C01-TC-05: e-mail é devolvido em minúsculas', async () => {\n    const email = `Mixed.Case.${randomUUID()}@Example.COM`;\n    const res = await register(validBody({ email }));\n    expect(res.status).toBe(201);\n    expect(res.body.email).toBe(email.toLowerCase());\n  }, TIMEOUT);\n\n  it('C01-TC-06: rejeita senha com 7 caracteres e senha vazia', async () => {\n    const short = await register(validBody({ password: 'abc1234' }));\n    expect(short.status).toBe(422);\n    expect(short.body).toEqual({ code: 'PASSWORD_TOO_SHORT', fields: ['password'] });\n\n    const empty = await register(validBody({ password: '' }));\n    expect(empty.status).toBe(422);\n  }, TIMEOUT);\n\n  it('C01-TC-07: aceita senha com exatamente 8 caracteres', async () => {\n    const res = await register(validBody({ password: 'abcd1234' }));\n    expect(res.status).toBe(201);\n    expect(res.body.id).toMatch(UUID_RE);\n  }, TIMEOUT);\n\n  it('C01-TC-08: mínimo da senha conta pontos de código Unicode e preserva espaços', async () => {\n    const eightEmoji = await register(validBody({ password: '😀'.repeat(8) }));\n    expect(eightEmoji.status).toBe(201);\n\n    const sevenEmoji = await register(validBody({ password: '😀'.repeat(7) }));\n    expect(sevenEmoji.status).toBe(422);\n    expect(sevenEmoji.body.code).toBe('PASSWORD_TOO_SHORT');\n\n    const trailingSpace = await register(validBody({ password: 'abcdefg ' }));\n    expect(trailingSpace.status).toBe(201);\n\n    const leadingSpace = await register(validBody({ password: ' abcdefg' }));\n    expect(leadingSpace.status).toBe(201);\n  }, TIMEOUT);\n\n  it.each(['name', 'email', 'password'])('C01-TC-09: rejeita cadastro sem o campo %s', async (field) => {\n    const body: Record<string, unknown> = validBody();\n    delete body[field];\n    const res = await register(body);\n    expect(res.status).toBe(422);\n    expect(res.body.fields).toContain(field);\n  }, TIMEOUT);\n\n  it.each(['', '   '])('C01-TC-10: rejeita nome vazio/em branco (%j)', async (name) => {\n    const res = await register(validBody({ name }));\n    expect(res.status).toBe(422);\n    expect(res.body.fields).toContain('name');\n  }, TIMEOUT);\n\n  it('C01-TC-11: remove espaços das extremidades do nome', async () => {\n    const res = await register(validBody({ name: '  Ana Souza  ' }));\n    expect(res.status).toBe(201);\n    expect(res.body.name).toBe('Ana Souza');\n  }, TIMEOUT);\n\n  it.each([\n    ['id definido pelo cliente', { id: randomUUID() }],\n    ['campo desconhecido', { role: 'admin' }],\n    ['name nulo', { name: null }],\n    ['email nulo', { email: null }],\n    ['password nulo', { password: null }],\n    ['name numérico', { name: 123 }],\n  ])('C01-TC-12: rejeita entrada inválida — %s', async (_label, overrides) => {\n    const res = await register(validBody(overrides));\n    expect(res.status).toBe(422);\n  }, TIMEOUT);\n\n  it('C01-TC-13: rejeita JSON malformado com 400 INVALID_JSON', async () => {\n    const res = await fetch(`${BASE_URL}/users`, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body: '{\"name\":',\n    });\n    expect(res.status).toBe(400);\n    expect(await res.json()).toEqual({ code: 'INVALID_JSON' });\n  }, TIMEOUT);\n\n  it('C01-TC-14: cadastros simultâneos com o mesmo e-mail aceitam apenas um', async () => {\n    const email = uniqueEmail('race');\n    const results = await Promise.all(Array.from({ length: 5 }, () => register(validBody({ email }))));\n    const created = results.filter((r) => r.status === 201);\n    const conflicts = results.filter((r) => r.status === 409);\n    expect(created).toHaveLength(1);\n    expect(conflicts).toHaveLength(4);\n    for (const c of conflicts) expect(c.body).toEqual({ code: 'EMAIL_IN_USE' });\n  }, TIMEOUT);\n\n  it('C01-TC-15: conta cadastrada autentica com a senha informada', async () => {\n    const body = validBody();\n    expect((await register(body)).status).toBe(201);\n    const login = await post('/sessions', { email: body.email, password: body.password });\n    expect(login.status).toBe(201);\n    expect(typeof login.body.token).toBe('string');\n    expect(login.body.expiresAt).toBeDefined();\n  }, TIMEOUT);\n\n  it('C01-TC-16: cadastro duplicado rejeitado não altera a senha da conta original', async () => {\n    const email = uniqueEmail('dup');\n    const p1 = 'primeiraSenha1';\n    const p2 = 'segundaSenha22';\n    expect((await register(validBody({ email, password: p1 }))).status).toBe(201);\n    expect((await register(validBody({ email, password: p2 }))).status).toBe(409);\n    expect((await post('/sessions', { email, password: p1 })).status).toBe(201);\n    expect((await post('/sessions', { email, password: p2 })).status).toBe(401);\n  }, TIMEOUT);\n});\n"
+    }
+  ],
+  "gaps": [
+    "O documento de requisitos não define o formato exato de e-mail válido (ex.: domínios sem TLD, caracteres especiais); os testes usam apenas exemplos claramente inválidos, e a validação concreta vem da codebase (zod).",
+    "O documento não especifica limites máximos para nome, e-mail ou senha, nem tamanho máximo do corpo; não há testes de limite superior.",
+    "O documento não define se o nome pode ser vazio/branco; a regra (nome com texto, aparado nas extremidades) vem apenas do README/codebase.",
+    "O documento não define a comparação de e-mail sem diferenciação de caixa nem a normalização para minúsculas; vem apenas do README/codebase.",
+    "O documento não define endpoint, método, status HTTP, formato de payload ou códigos de erro do cadastro; foram obtidos do README e da codebase (POST /users, 201/409/422/400, EMAIL_IN_USE, PASSWORD_TOO_SHORT, VALIDATION_ERROR, INVALID_JSON).",
+    "O documento não diz o que a resposta de sucesso deve conter; id/name/email vêm do README. Não está especificado que e-mail com espaços nas extremidades seja aparado (o código faz trim, o README não menciona).",
+    "Comportamento com Content-Type diferente de application/json ou corpo ausente não está especificado nos requisitos nem no README (o README diz apenas 'Envie corpos com Content-Type: application/json'); não testado.",
+    "Contagem da senha em pontos de código Unicode (vs. 'oito caracteres' do documento) é decisão técnica do README; ambiguidade para sequências combinantes/grafemas não especificada.",
+    "Armazenamento seguro da senha (scrypt + salt) só é verificável com acesso ao banco; não é requisito explícito do documento. Teste descrito, mas não automatizável via API.",
+    "Testes assumem API em execução em API_BASE_URL (padrão http://localhost:3000) com banco limpo ou tolerante a e-mails únicos; não há mecanismo documentado de reset de dados.",
+    "C01-TC-15 e C01-TC-16 dependem do contrato de POST /sessions (README) apenas como verificação de persistência de credenciais; o comportamento do login pertence a outro cenário."
+  ]
+}

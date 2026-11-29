@@ -1,0 +1,304 @@
+{
+  "scenario_id": "C03",
+  "test_cases": [
+    {
+      "test_id": "C03-T01",
+      "objective": "Criar tarefa com título e descrição válidos e verificar que é criada em TODO com os dados enviados e que persiste (B17).",
+      "preconditions": "API em execução com banco; usuário cadastrado (POST /users) e autenticado (POST /sessions) com token válido.",
+      "inputs": "POST /tasks com Authorization Bearer <token> e corpo {\"title\":\"Revisar o relatório\",\"description\":\"Conferir os totais\"}.",
+      "steps": [
+        "Cadastrar usuário com e-mail único e fazer login para obter token.",
+        "Enviar POST /tasks com título e descrição.",
+        "Verificar a resposta.",
+        "Atribuir a tarefa ao próprio criador (PATCH /tasks/:id/assignee) e consultar GET /tasks/assigned para confirmar a persistência dos dados."
+      ],
+      "expected_result": "HTTP 201; corpo com id, creatorId igual ao usuário, title e description iguais aos enviados, status TODO, dueAt null, assigneeId null, overdue false. A tarefa persistida aparece em GET /tasks/assigned com os mesmos dados.",
+      "requirement_reference": "RF09 / B17; Decisões de aceite C03 ('A tarefa nasce em TODO'). Formato da resposta: README (Contrato HTTP).",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T02",
+      "objective": "Criar tarefa sem informar descrição (campo opcional) e verificar que nasce em TODO (B18).",
+      "preconditions": "Usuário autenticado com token válido.",
+      "inputs": "POST /tasks com corpo {\"title\":\"Tarefa sem descrição\"}.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Enviar POST /tasks apenas com title.",
+        "Verificar resposta.",
+        "Confirmar persistência via atribuição a si mesmo e GET /tasks/assigned."
+      ],
+      "expected_result": "HTTP 201; status TODO; title igual ao enviado; description null (conforme README: campos opcionais ausentes aparecem como null); tarefa persistida.",
+      "requirement_reference": "RF09 / B18; Decisões de aceite C03 ('A descrição é opcional').",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T03",
+      "objective": "Aceitar título que possui conteúdo após remover espaços das extremidades (B19).",
+      "preconditions": "Usuário autenticado.",
+      "inputs": "POST /tasks com {\"title\":\"   Título com espaços   \",\"description\":\"d\"}.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Enviar POST /tasks com título cercado por espaços.",
+        "Verificar a resposta."
+      ],
+      "expected_result": "HTTP 201; tarefa criada em TODO; title armazenado sem os espaços das extremidades (comportamento descrito no README; o documento de requisitos apenas exige aceitação).",
+      "requirement_reference": "RF10 / B19; Decisões de aceite C03 ('O título deve ter conteúdo após remover espaços das extremidades'). Remoção dos espaços: README.",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T04",
+      "objective": "Rejeitar título vazio ou apenas com espaços na criação (B20).",
+      "preconditions": "Usuário autenticado.",
+      "inputs": "POST /tasks com title \"\", \"   \" e \"\\t \" (demais dados válidos, description \"desc\").",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Para cada título inválido, enviar POST /tasks.",
+        "Verificar status e corpo da resposta."
+      ],
+      "expected_result": "HTTP 422 em todos os casos. Não persistência: a API não expõe listagem por criador, portanto a ausência de persistência não é verificável diretamente pela API (lacuna registrada).",
+      "requirement_reference": "RF10 / B20.",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "A verificação de que a tarefa não foi persistida não é possível apenas via API (não há listagem por criador); o teste automatizado valida o HTTP 422."
+    },
+    {
+      "test_id": "C03-T05",
+      "objective": "Edição parcial: alterar apenas um campo e preservar os demais (B21).",
+      "preconditions": "Usuário autenticado criador de uma tarefa com title, description e dueAt futuro definidos.",
+      "inputs": "PATCH /tasks/:id com {\"title\":\"Novo título\"}.",
+      "steps": [
+        "Cadastrar usuário, fazer login e criar tarefa com title, description e dueAt futuro.",
+        "Enviar PATCH /tasks/:id apenas com title.",
+        "Verificar resposta.",
+        "Enviar PATCH apenas com description e verificar que title anterior e dueAt permanecem."
+      ],
+      "expected_result": "HTTP 200; title alterado; description, dueAt, status (TODO), creatorId e assigneeId preservados. No segundo PATCH, description alterada e title/dueAt preservados.",
+      "requirement_reference": "RF11 / B21; Decisões de aceite C03 ('A edição é parcial').",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T06",
+      "objective": "Editar tarefa com identificador válido inexistente retorna 404 (B22).",
+      "preconditions": "Usuário autenticado; UUID v4 aleatório que não corresponde a nenhuma tarefa.",
+      "inputs": "PATCH /tasks/<uuid-inexistente> com {\"title\":\"Qualquer título\"}.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Gerar UUID aleatório.",
+        "Enviar PATCH /tasks/:id com dados válidos."
+      ],
+      "expected_result": "HTTP 404. Que nenhuma tarefa foi modificada não é verificável de forma geral pela API.",
+      "requirement_reference": "RF11 / B22; Decisões de aceite C03 ('IDs de tarefa inexistentes em edição e exclusão retornam HTTP 404').",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T07",
+      "objective": "Exclusão lógica pelo criador: 204 e a tarefa deixa de aparecer nas listagens padrão (B23).",
+      "preconditions": "Usuário autenticado, criador de uma tarefa atribuída a si mesmo (aparece em GET /tasks/assigned).",
+      "inputs": "DELETE /tasks/:id.",
+      "steps": [
+        "Cadastrar usuário, fazer login, criar tarefa e atribuí-la a si mesmo.",
+        "Confirmar que aparece em GET /tasks/assigned.",
+        "Enviar DELETE /tasks/:id.",
+        "Consultar GET /tasks/assigned.",
+        "Tentar PATCH /tasks/:id na tarefa excluída."
+      ],
+      "expected_result": "DELETE retorna 204 sem corpo (README); a tarefa não aparece mais em GET /tasks/assigned; PATCH posterior retorna 404 (README: tarefa excluída responde 404 nas mutações). A natureza lógica (registro mantido no banco) não é verificável via API.",
+      "requirement_reference": "RF12 / B23; Decisões de aceite C03 ('a exclusão é lógica. Consultas padrão omitem tarefas excluídas'). 204 e 404 pós-exclusão: README.",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T08",
+      "objective": "Excluir tarefa com identificador válido inexistente retorna 404 (B24).",
+      "preconditions": "Usuário autenticado; UUID aleatório sem tarefa correspondente.",
+      "inputs": "DELETE /tasks/<uuid-inexistente>.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Enviar DELETE /tasks/:id com UUID inexistente."
+      ],
+      "expected_result": "HTTP 404.",
+      "requirement_reference": "RF12 / B24; Decisões de aceite C03.",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T09",
+      "objective": "Criar tarefa com prazo posterior ao horário atual: aceito e armazenado (B33).",
+      "preconditions": "Usuário autenticado.",
+      "inputs": "POST /tasks com title válido e dueAt = agora + 24h em ISO 8601 UTC com milissegundos.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Enviar POST /tasks com dueAt futuro.",
+        "Verificar resposta e persistência via atribuição a si mesmo e GET /tasks/assigned."
+      ],
+      "expected_result": "HTTP 201; dueAt devolvido igual ao instante enviado; overdue false; prazo persistido.",
+      "requirement_reference": "RF17 / B33.",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T10",
+      "objective": "Criar tarefa com prazo exatamente igual ao horário atual da API é aceito (B34).",
+      "preconditions": "Relógio da API controlado em 2026-10-15T12:00:00Z (horário fixo dos critérios de prazo).",
+      "inputs": "POST /tasks com dueAt = 2026-10-15T12:00:00Z quando o relógio da API vale exatamente esse instante.",
+      "steps": [
+        "Fixar o relógio da API em 2026-10-15T12:00:00Z (meio não definido no documento nem exposto pela API em execução).",
+        "Cadastrar usuário e autenticar.",
+        "Enviar POST /tasks com dueAt 2026-10-15T12:00:00.000Z.",
+        "Verificar aceitação e armazenamento."
+      ],
+      "expected_result": "HTTP 201 e dueAt armazenado igual a 2026-10-15T12:00:00.000Z.",
+      "requirement_reference": "RF17 / B34; Decisões de aceite C05 ('O prazo pode ser igual ao horário atual da API'; horário fixo 2026-10-15T12:00:00Z).",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Black-box via HTTP não é possível fazer o relógio do servidor coincidir com o instante enviado; o relógio só é injetável por createApp(db, clock) em código, e não há endpoint ou variável de ambiente para fixá-lo. Um teste de integração in-process exigiria banco real e configuração fora do escopo especificado."
+    },
+    {
+      "test_id": "C03-T11",
+      "objective": "Criador atualiza o prazo para um novo valor futuro: aceito e armazenado (B35).",
+      "preconditions": "Usuário autenticado criador de uma tarefa com dueAt futuro.",
+      "inputs": "PATCH /tasks/:id com {\"dueAt\": agora + 48h}.",
+      "steps": [
+        "Cadastrar usuário, autenticar e criar tarefa com dueAt futuro.",
+        "Enviar PATCH /tasks/:id com novo dueAt futuro.",
+        "Verificar resposta."
+      ],
+      "expected_result": "HTTP 200; dueAt igual ao novo valor; demais campos preservados.",
+      "requirement_reference": "RF18 / B35.",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T12",
+      "objective": "Rejeitar prazo anterior ao horário atual na criação e na atualização, sem armazenar o prazo inválido (B36).",
+      "preconditions": "Usuário autenticado; para a atualização, tarefa existente do próprio usuário com dueAt futuro.",
+      "inputs": "dueAt = agora − 24h (ISO 8601 UTC) em POST /tasks e em PATCH /tasks/:id.",
+      "steps": [
+        "Cadastrar usuário e autenticar.",
+        "Enviar POST /tasks com dueAt passado e verificar resposta.",
+        "Criar tarefa com dueAt futuro; enviar PATCH com dueAt passado.",
+        "Verificar resposta e enviar novo PATCH inócuo (title) para confirmar que dueAt anterior foi preservado."
+      ],
+      "expected_result": "HTTP 422 na criação e na atualização; o dueAt original permanece inalterado.",
+      "requirement_reference": "RF18 / B36.",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "O horário fixo 2026-10-15T12:00:00Z não pode ser imposto ao servidor; usa-se prazo relativo ao relógio real."
+    },
+    {
+      "test_id": "C03-T13",
+      "objective": "Alterar status de TODO para IN_PROGRESS pelo criador (B37).",
+      "preconditions": "Usuário autenticado criador de tarefa em TODO.",
+      "inputs": "PATCH /tasks/:id com {\"status\":\"IN_PROGRESS\"}.",
+      "steps": [
+        "Cadastrar usuário, autenticar e criar tarefa.",
+        "Enviar PATCH com status IN_PROGRESS.",
+        "Verificar resposta e confirmar persistência com PATCH posterior de title."
+      ],
+      "expected_result": "HTTP 200; status IN_PROGRESS persistido.",
+      "requirement_reference": "RF19 / B37.",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T14",
+      "objective": "Rejeitar status fora de TODO, IN_PROGRESS e DONE preservando o status anterior (B38).",
+      "preconditions": "Usuário autenticado criador de tarefa em TODO.",
+      "inputs": "PATCH /tasks/:id com status \"CANCELLED\" e depois \"BLOCKED\".",
+      "steps": [
+        "Cadastrar usuário, autenticar e criar tarefa.",
+        "Enviar PATCH com status inválido.",
+        "Verificar resposta.",
+        "Enviar PATCH de title para ler o status atual."
+      ],
+      "expected_result": "HTTP 422 em cada tentativa; status continua TODO.",
+      "requirement_reference": "RF19 / B38; Decisões de aceite C05 (estados permitidos).",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-T15",
+      "objective": "Tarefa com prazo vencido e status TODO/IN_PROGRESS é overdue=true e consta na consulta de atrasadas (B39).",
+      "preconditions": "Usuário autenticado; relógio real; tarefas criadas com prazo futuro próximo (~1,5 s) e aguardado o vencimento, pois a API recusa criar prazo passado.",
+      "inputs": "POST /tasks com dueAt = agora + 1500 ms (duas tarefas; uma delas passa para IN_PROGRESS); espera de ~2,5 s; GET /tasks/overdue.",
+      "steps": [
+        "Cadastrar usuário e autenticar.",
+        "Criar duas tarefas com dueAt de curto prazo; mudar uma para IN_PROGRESS.",
+        "Aguardar o vencimento dos prazos.",
+        "Consultar GET /tasks/overdue."
+      ],
+      "expected_result": "Resposta 200 com lista contendo ambas as tarefas, cada uma com overdue=true.",
+      "requirement_reference": "RF20 / B39; Decisões de aceite C05 (definição de atrasada). Consulta: README (GET /tasks/overdue).",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "Depende de o relógio do servidor ser coerente com o do executor do teste e de espera real; o horário fixo 2026-10-15T12:00:00Z não é aplicável."
+    },
+    {
+      "test_id": "C03-T16",
+      "objective": "Tarefa com prazo vencido e status DONE é overdue=false e fica fora da consulta de atrasadas (B40).",
+      "preconditions": "Usuário autenticado; tarefa com prazo futuro próximo cujo prazo vence durante o teste.",
+      "inputs": "POST /tasks com dueAt = agora + 1500 ms; PATCH status DONE; espera ~2,5 s; GET /tasks/overdue.",
+      "steps": [
+        "Cadastrar usuário e autenticar.",
+        "Criar tarefa com dueAt de curto prazo e alterar para DONE.",
+        "Aguardar o vencimento.",
+        "Consultar GET /tasks/overdue e verificar a tarefa por PATCH de title (overdue na resposta)."
+      ],
+      "expected_result": "A tarefa DONE não aparece em GET /tasks/overdue; a representação da tarefa traz overdue=false.",
+      "requirement_reference": "RF20 / B40.",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "Mesma dependência de relógio real e espera do C03-T15."
+    },
+    {
+      "test_id": "C03-T17",
+      "objective": "Operações de tarefa exigem autenticação: requisição sem token é recusada com 401 e a operação não é executada.",
+      "preconditions": "Nenhum token enviado.",
+      "inputs": "POST /tasks sem Authorization, com corpo válido.",
+      "steps": [
+        "Enviar POST /tasks sem cabeçalho Authorization.",
+        "Verificar a resposta."
+      ],
+      "expected_result": "HTTP 401.",
+      "requirement_reference": "RF09 ('usuário autenticado'); C02 Decisões de aceite e B16 (rotas protegidas retornam 401 sem token).",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    }
+  ],
+  "automation_files": [
+    {
+      "path": "tests/c03-task-management.test.ts",
+      "content": "import { randomUUID } from 'node:crypto';\nimport { describe, expect, it } from 'vitest';\n\n// Testes black-box da API. A API deve estar em execução (README: http://localhost:3000).\nconst BASE_URL = process.env.API_BASE_URL ?? 'http://localhost:3000';\n\ntype Json = Record<string, any>;\ninterface Reply { status: number; body: any }\ninterface Actor { userId: string; token: string }\n\nasync function call(method: string, path: string, opts: { token?: string; body?: unknown } = {}): Promise<Reply> {\n  const headers: Record<string, string> = {};\n  if (opts.token) headers.Authorization = `Bearer ${opts.token}`;\n  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';\n  const res = await fetch(`${BASE_URL}${path}`, {\n    method,\n    headers,\n    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,\n  });\n  const text = await res.text();\n  let body: any = null;\n  if (text) {\n    try { body = JSON.parse(text); } catch { body = text; }\n  }\n  return { status: res.status, body };\n}\n\nconst PASSWORD = 'senha-valida-123';\n\nasync function newActor(): Promise<Actor> {\n  const email = `c03-${randomUUID()}@example.com`;\n  const reg = await call('POST', '/users', { body: { name: 'Usuário C03', email, password: PASSWORD } });\n  expect(reg.status).toBe(201);\n  const login = await call('POST', '/sessions', { body: { email, password: PASSWORD } });\n  expect(login.status).toBe(201);\n  return { userId: reg.body.id, token: login.body.token };\n}\n\nasync function createTask(actor: Actor, body: Json): Promise<Json> {\n  const res = await call('POST', '/tasks', { token: actor.token, body });\n  expect(res.status).toBe(201);\n  return res.body;\n}\n\nasync function assignToSelf(actor: Actor, taskId: string) {\n  const res = await call('PATCH', `/tasks/${taskId}/assignee`, { token: actor.token, body: { assigneeId: actor.userId } });\n  expect(res.status).toBe(200);\n}\n\nasync function assignedList(actor: Actor): Promise<Json[]> {\n  const res = await call('GET', '/tasks/assigned', { token: actor.token });\n  expect(res.status).toBe(200);\n  return res.body;\n}\n\nconst iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();\nconst sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));\nconst DAY = 24 * 60 * 60 * 1000;\n\ndescribe('C03 - Gerenciamento de tarefas', () => {\n  it('C03-T01 (B17): cria tarefa com título e descrição em TODO e persiste', async () => {\n    const actor = await newActor();\n    const res = await call('POST', '/tasks', {\n      token: actor.token,\n      body: { title: 'Revisar o relatório', description: 'Conferir os totais' },\n    });\n    expect(res.status).toBe(201);\n    expect(res.body.id).toBeTruthy();\n    expect(res.body.creatorId).toBe(actor.userId);\n    expect(res.body.title).toBe('Revisar o relatório');\n    expect(res.body.description).toBe('Conferir os totais');\n    expect(res.body.status).toBe('TODO');\n    expect(res.body.dueAt).toBeNull();\n    expect(res.body.assigneeId).toBeNull();\n    expect(res.body.overdue).toBe(false);\n\n    await assignToSelf(actor, res.body.id);\n    const stored = (await assignedList(actor)).find(t => t.id === res.body.id);\n    expect(stored).toBeDefined();\n    expect(stored!.title).toBe('Revisar o relatório');\n    expect(stored!.description).toBe('Conferir os totais');\n    expect(stored!.status).toBe('TODO');\n  });\n\n  it('C03-T02 (B18): cria tarefa sem descrição em TODO', async () => {\n    const actor = await newActor();\n    const res = await call('POST', '/tasks', { token: actor.token, body: { title: 'Tarefa sem descrição' } });\n    expect(res.status).toBe(201);\n    expect(res.body.title).toBe('Tarefa sem descrição');\n    expect(res.body.status).toBe('TODO');\n    expect(res.body.description).toBeNull();\n\n    await assignToSelf(actor, res.body.id);\n    const stored = (await assignedList(actor)).find(t => t.id === res.body.id);\n    expect(stored).toBeDefined();\n    expect(stored!.status).toBe('TODO');\n  });\n\n  it('C03-T03 (B19): aceita título com conteúdo após remover espaços das extremidades', async () => {\n    const actor = await newActor();\n    const res = await call('POST', '/tasks', {\n      token: actor.token,\n      body: { title: '   Título com espaços   ', description: 'd' },\n    });\n    expect(res.status).toBe(201);\n    expect(res.body.status).toBe('TODO');\n    // README: espaços das extremidades do título são removidos.\n    expect(res.body.title).toBe('Título com espaços');\n  });\n\n  it.each([[''], ['   '], ['\\t ']])('C03-T04 (B20): rejeita título vazio/somente espaços %j', async title => {\n    const actor = await newActor();\n    const res = await call('POST', '/tasks', { token: actor.token, body: { title, description: 'desc' } });\n    expect(res.status).toBe(422);\n  });\n\n  it('C03-T05 (B21): edição parcial altera só os campos informados', async () => {\n    const actor = await newActor();\n    const dueAt = iso(DAY);\n    const task = await createTask(actor, { title: 'Original', description: 'Descrição original', dueAt });\n\n    const first = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { title: 'Novo título' } });\n    expect(first.status).toBe(200);\n    expect(first.body.id).toBe(task.id);\n    expect(first.body.title).toBe('Novo título');\n    expect(first.body.description).toBe('Descrição original');\n    expect(first.body.dueAt).toBe(dueAt);\n    expect(first.body.status).toBe('TODO');\n    expect(first.body.creatorId).toBe(actor.userId);\n    expect(first.body.assigneeId).toBeNull();\n\n    const second = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { description: 'Outra descrição' } });\n    expect(second.status).toBe(200);\n    expect(second.body.description).toBe('Outra descrição');\n    expect(second.body.title).toBe('Novo título');\n    expect(second.body.dueAt).toBe(dueAt);\n  });\n\n  it('C03-T06 (B22): editar tarefa inexistente retorna 404', async () => {\n    const actor = await newActor();\n    const res = await call('PATCH', `/tasks/${randomUUID()}`, { token: actor.token, body: { title: 'Qualquer título' } });\n    expect(res.status).toBe(404);\n  });\n\n  it('C03-T07 (B23): exclusão lógica pelo criador remove a tarefa das listagens padrão', async () => {\n    const actor = await newActor();\n    const task = await createTask(actor, { title: 'Para excluir', description: 'x' });\n    await assignToSelf(actor, task.id);\n    expect((await assignedList(actor)).some(t => t.id === task.id)).toBe(true);\n\n    const del = await call('DELETE', `/tasks/${task.id}`, { token: actor.token });\n    expect(del.status).toBe(204);\n\n    expect((await assignedList(actor)).some(t => t.id === task.id)).toBe(false);\n\n    // README: tarefa excluída responde 404 nas mutações.\n    const edit = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { title: 'Depois de excluir' } });\n    expect(edit.status).toBe(404);\n  });\n\n  it('C03-T08 (B24): excluir tarefa inexistente retorna 404', async () => {\n    const actor = await newActor();\n    const res = await call('DELETE', `/tasks/${randomUUID()}`, { token: actor.token });\n    expect(res.status).toBe(404);\n  });\n\n  it('C03-T09 (B33): cria tarefa com prazo futuro e armazena o prazo', async () => {\n    const actor = await newActor();\n    const dueAt = iso(DAY);\n    const res = await call('POST', '/tasks', { token: actor.token, body: { title: 'Com prazo', dueAt } });\n    expect(res.status).toBe(201);\n    expect(res.body.dueAt).toBe(dueAt);\n    expect(res.body.overdue).toBe(false);\n\n    await assignToSelf(actor, res.body.id);\n    const stored = (await assignedList(actor)).find(t => t.id === res.body.id);\n    expect(stored).toBeDefined();\n    expect(stored!.dueAt).toBe(dueAt);\n  });\n\n  it('C03-T11 (B35): criador atualiza o prazo para um valor futuro', async () => {\n    const actor = await newActor();\n    const task = await createTask(actor, { title: 'Prazo editável', dueAt: iso(DAY) });\n    const newDue = iso(2 * DAY);\n    const res = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { dueAt: newDue } });\n    expect(res.status).toBe(200);\n    expect(res.body.dueAt).toBe(newDue);\n    expect(res.body.title).toBe('Prazo editável');\n  });\n\n  it('C03-T12 (B36): rejeita prazo passado na criação e na atualização', async () => {\n    const actor = await newActor();\n    const past = iso(-DAY);\n\n    const created = await call('POST', '/tasks', { token: actor.token, body: { title: 'Prazo passado', dueAt: past } });\n    expect(created.status).toBe(422);\n\n    const originalDue = iso(DAY);\n    const task = await createTask(actor, { title: 'Prazo original', dueAt: originalDue });\n    const updated = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { dueAt: past } });\n    expect(updated.status).toBe(422);\n\n    const check = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { title: 'Prazo original verificado' } });\n    expect(check.status).toBe(200);\n    expect(check.body.dueAt).toBe(originalDue);\n  });\n\n  it('C03-T13 (B37): altera status de TODO para IN_PROGRESS', async () => {\n    const actor = await newActor();\n    const task = await createTask(actor, { title: 'Mudar status' });\n    expect(task.status).toBe('TODO');\n    const res = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { status: 'IN_PROGRESS' } });\n    expect(res.status).toBe(200);\n    expect(res.body.status).toBe('IN_PROGRESS');\n\n    const check = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { title: 'Mudar status 2' } });\n    expect(check.status).toBe(200);\n    expect(check.body.status).toBe('IN_PROGRESS');\n  });\n\n  it.each([['CANCELLED'], ['BLOCKED']])('C03-T14 (B38): rejeita status inválido %s e preserva o anterior', async status => {\n    const actor = await newActor();\n    const task = await createTask(actor, { title: 'Status inválido' });\n    const res = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { status } });\n    expect(res.status).toBe(422);\n\n    const check = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { title: 'Status inválido verificado' } });\n    expect(check.status).toBe(200);\n    expect(check.body.status).toBe('TODO');\n  });\n\n  it('C03-T15 (B39): tarefa vencida em TODO/IN_PROGRESS é overdue=true e consta nas atrasadas', async () => {\n    const actor = await newActor();\n    const a = await createTask(actor, { title: 'Atrasada TODO', dueAt: iso(1500) });\n    const b = await createTask(actor, { title: 'Atrasada IN_PROGRESS', dueAt: iso(1500) });\n    const moved = await call('PATCH', `/tasks/${b.id}`, { token: actor.token, body: { status: 'IN_PROGRESS' } });\n    expect(moved.status).toBe(200);\n\n    await sleep(2500);\n\n    const res = await call('GET', '/tasks/overdue', { token: actor.token });\n    expect(res.status).toBe(200);\n    const byId = new Map<string, Json>((res.body as Json[]).map(t => [t.id, t]));\n    expect(byId.get(a.id)?.overdue).toBe(true);\n    expect(byId.get(a.id)?.status).toBe('TODO');\n    expect(byId.get(b.id)?.overdue).toBe(true);\n    expect(byId.get(b.id)?.status).toBe('IN_PROGRESS');\n  }, 20000);\n\n  it('C03-T16 (B40): tarefa vencida em DONE é overdue=false e fica fora das atrasadas', async () => {\n    const actor = await newActor();\n    const task = await createTask(actor, { title: 'Concluída', dueAt: iso(1500) });\n    const done = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { status: 'DONE' } });\n    expect(done.status).toBe(200);\n\n    await sleep(2500);\n\n    const res = await call('GET', '/tasks/overdue', { token: actor.token });\n    expect(res.status).toBe(200);\n    expect((res.body as Json[]).some(t => t.id === task.id)).toBe(false);\n\n    // Edição de outro campo mantém o prazo vencido (README) e permite ler overdue.\n    const check = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { title: 'Concluída verificada' } });\n    expect(check.status).toBe(200);\n    expect(check.body.status).toBe('DONE');\n    expect(check.body.overdue).toBe(false);\n  }, 20000);\n\n  it('C03-T17: criar tarefa sem token retorna 401', async () => {\n    const res = await call('POST', '/tasks', { body: { title: 'Sem autenticação' } });\n    expect(res.status).toBe(401);\n  });\n});\n"
+    }
+  ],
+  "gaps": [
+    "O documento não define o contrato HTTP (rotas, métodos, formato de payload/resposta, códigos de sucesso); os testes automatizados dependem do README e do código (POST /tasks, PATCH /tasks/:id, DELETE /tasks/:id, GET /tasks/assigned, GET /tasks/overdue, 201/200/204, campos camelCase).",
+    "Não há consulta de tarefa por ID nem listagem por criador; verificar 'persiste' (B17/B18/B33) e 'não persiste' (B20, B22, B24, B36) exige contornos (atribuir a si mesmo e usar GET /tasks/assigned, ou PATCH posterior). A ausência de persistência em B20 e B22/B24 não é totalmente verificável pela API.",
+    "'Consultas padrão' e 'listagens padrão' não são identificadas no documento; o README só define /tasks/assigned e /tasks/overdue. Não há consulta com inclusão de tarefas excluídas, então a exclusão lógica (registro mantido) não pode ser verificada pela API.",
+    "O relógio da API não pode ser fixado em 2026-10-15T12:00:00Z via HTTP (só por injeção em createApp); B34 (prazo igual ao instante atual) não é automatizável black-box, e B39/B40 foram implementados com prazo curto futuro e espera real, dependentes da coerência de relógios entre cliente e servidor.",
+    "A API recusa criar prazo passado, portanto tarefas atrasadas só podem ser obtidas aguardando o vencimento ou com acesso direto ao banco.",
+    "O documento não define mensagem de erro nem código para 422 em título/prazo/status inválidos; o código observado no código-fonte (VALIDATION_ERROR, PAST_DUE_DATE) não consta nos requisitos e não foi verificado nos testes.",
+    "Não especificado no documento: edição com título vazio/espaços, edição sem campos, valores nulos, campos desconhecidos, descrição vazia, remoção de prazo; o README/código define 422 para alguns, mas não foram gerados casos por não serem critérios do C03.",
+    "O escopo de 'consultável' em B39/B40 vem do README (tarefas ativas criadas pelo usuário ou atribuídas a ele); o documento não define.",
+    "O documento menciona 'identificador válido' sem definir formato; o README indica UUID. Também não define 404 vs 422 para ID malformado no documento (README: 422).",
+    "Vitest não está listado em backend/package.json e não há configuração de testes; o arquivo exige API e banco ativos (variável API_BASE_URL opcional) e depende dos fluxos de C01/C02 (cadastro e login) como pré-condição.",
+    "Casos de 403 para não criador (B30), atribuição (C04) e listagens específicas foram excluídos por pertencerem a outros cenários."
+  ]
+}

@@ -1,0 +1,323 @@
+{
+  "scenario_id": "C03",
+  "test_cases": [
+    {
+      "test_id": "C03-TC01",
+      "objective": "Verificar que um usuário autenticado cria uma tarefa com título e descrição, que a tarefa é persistida com os dados enviados e que nasce com status TODO.",
+      "preconditions": "API em execução. Usuário cadastrado (POST /users) e autenticado (POST /sessions), com token Bearer válido.",
+      "inputs": "POST /tasks com o corpo {\"title\":\"Revisar o relatório\",\"description\":\"Conferir os totais\"}",
+      "steps": [
+        "Cadastrar e autenticar um usuário novo.",
+        "Enviar POST /tasks com título e descrição válidos e o token Bearer.",
+        "Verificar o status HTTP e o corpo da resposta.",
+        "Atribuir a tarefa ao próprio criador (PATCH /tasks/:id/assignee, dependência de C04), apenas para torná-la observável numa listagem.",
+        "Consultar GET /tasks/assigned e localizar a tarefa pelo id."
+      ],
+      "expected_result": "201 com a tarefa contendo id (UUID), creatorId igual ao id do usuário, title='Revisar o relatório', description='Conferir os totais', status='TODO', dueAt=null e overdue=false. A tarefa aparece em GET /tasks/assigned com o mesmo título, a mesma descrição e status TODO, o que comprova a persistência. O código 201 e o formato do corpo vêm do README, não do documento de requisitos.",
+      "requirement_reference": "RF09 / B17; decisão de aceite C03: 'A tarefa nasce em TODO'",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "Não há rota de consulta por id nem listagem geral. A persistência só é verificada indiretamente por GET /tasks/assigned, após uma atribuição ao próprio usuário (operação de C04)."
+    },
+    {
+      "test_id": "C03-TC02",
+      "objective": "Verificar que a criação sem descrição é aceita e que a tarefa é persistida em TODO.",
+      "preconditions": "Usuário autenticado com token válido.",
+      "inputs": "POST /tasks com o corpo {\"title\":\"Tarefa sem descrição\"} (sem o campo description)",
+      "steps": [
+        "Cadastrar e autenticar um usuário novo.",
+        "Enviar POST /tasks apenas com o título.",
+        "Verificar a resposta.",
+        "Atribuir a tarefa ao próprio criador e consultar GET /tasks/assigned."
+      ],
+      "expected_result": "201 com status='TODO', title='Tarefa sem descrição' e description=null (pelo README, campos opcionais ausentes aparecem como null). A tarefa aparece persistida na listagem de atribuídas com status TODO.",
+      "requirement_reference": "RF09 / B18; decisão de aceite C03: 'A descrição é opcional'",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "A persistência é verificada indiretamente pela listagem de atribuídas (dependência de C04)."
+    },
+    {
+      "test_id": "C03-TC03",
+      "objective": "Verificar que um título com conteúdo e espaços nas extremidades é aceito e cria a tarefa.",
+      "preconditions": "Usuário autenticado com token válido.",
+      "inputs": "POST /tasks com o corpo {\"title\":\"   Planejar sprint   \",\"description\":\"Itens do backlog\"}",
+      "steps": [
+        "Cadastrar e autenticar um usuário novo.",
+        "Enviar POST /tasks com o título cercado de espaços.",
+        "Verificar o status e o título retornado."
+      ],
+      "expected_result": "201 com a tarefa criada em TODO. O documento só exige que o título seja aceito. Pelo README, os espaços das extremidades são removidos, então o título retornado esperado é 'Planejar sprint'.",
+      "requirement_reference": "RF10 / B19; decisão de aceite C03: 'O título deve ter conteúdo após remover espaços das extremidades'",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-TC04",
+      "objective": "Verificar que um título vazio é rejeitado com HTTP 422.",
+      "preconditions": "Usuário autenticado com token válido.",
+      "inputs": "POST /tasks com o corpo {\"title\":\"\",\"description\":\"Descrição válida\"}",
+      "steps": [
+        "Cadastrar e autenticar um usuário novo.",
+        "Enviar POST /tasks com o título vazio.",
+        "Verificar o status e o corpo de erro."
+      ],
+      "expected_result": "422 sem persistir a tarefa. Pela codebase, o corpo é {code:'VALIDATION_ERROR', fields:[...]} e fields contém 'title'.",
+      "requirement_reference": "RF10 / B20",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "A ausência de persistência não pode ser observada diretamente: a API não oferece listagem geral de tarefas do criador e uma tarefa rejeitada não tem id para consultar. Só o 422 é verificado."
+    },
+    {
+      "test_id": "C03-TC05",
+      "objective": "Verificar que um título composto apenas por espaços é rejeitado com HTTP 422.",
+      "preconditions": "Usuário autenticado com token válido.",
+      "inputs": "POST /tasks com o corpo {\"title\":\"     \",\"description\":\"Descrição válida\"}",
+      "steps": [
+        "Cadastrar e autenticar um usuário novo.",
+        "Enviar POST /tasks com o título formado só por espaços.",
+        "Verificar o status e o corpo de erro."
+      ],
+      "expected_result": "422 sem persistir a tarefa. Pela codebase, code='VALIDATION_ERROR' e fields contém 'title'.",
+      "requirement_reference": "RF10 / B20",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "A ausência de persistência não é observável pela API, pois não há listagem geral. Só o 422 é verificado."
+    },
+    {
+      "test_id": "C03-TC06",
+      "objective": "Verificar que a criação sem o campo title é rejeitada.",
+      "preconditions": "Usuário autenticado com token válido.",
+      "inputs": "POST /tasks com o corpo {\"description\":\"Somente descrição\"}",
+      "steps": [
+        "Cadastrar e autenticar um usuário novo.",
+        "Enviar POST /tasks sem title.",
+        "Verificar o status."
+      ],
+      "expected_result": "422. O RF10 exige título não vazio; o README marca title como obrigatório e atribui 422 a campos inválidos. O documento de requisitos não trata explicitamente a ausência do campo.",
+      "requirement_reference": "RF10 (título obrigatório); README 'POST /tasks: title obrigatório'",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "A ausência de persistência não é observável."
+    },
+    {
+      "test_id": "C03-TC07",
+      "objective": "Verificar que o cliente não consegue definir o status inicial na criação, reforçando que a tarefa nasce em TODO.",
+      "preconditions": "Usuário autenticado com token válido.",
+      "inputs": "POST /tasks com o corpo {\"title\":\"Tentar status\",\"status\":\"DONE\"}",
+      "steps": [
+        "Cadastrar e autenticar um usuário novo.",
+        "Enviar POST /tasks com o campo status.",
+        "Verificar o status HTTP."
+      ],
+      "expected_result": "422. Pelo README, campos desconhecidos e tentativas de definir atributos internos recebem 422; na codebase, o schema de criação é estrito e não aceita status. O documento de requisitos só determina que a tarefa nasce em TODO, sem tratar essa entrada.",
+      "requirement_reference": "Decisão de aceite C03: 'A tarefa nasce em TODO'; README 'Formato do contrato'",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-TC08",
+      "objective": "Verificar a edição parcial: alterar só o título preserva descrição, status e prazo.",
+      "preconditions": "Usuário autenticado e criador de uma tarefa existente com title='Título original' e description='Descrição original'.",
+      "inputs": "PATCH /tasks/:id com o corpo {\"title\":\"Título alterado\"}",
+      "steps": [
+        "Cadastrar e autenticar um usuário novo.",
+        "Criar a tarefa com título e descrição.",
+        "Enviar PATCH /tasks/:id só com title.",
+        "Verificar a resposta.",
+        "Atribuir a tarefa ao próprio criador e confirmar o estado persistido em GET /tasks/assigned."
+      ],
+      "expected_result": "200 com title='Título alterado'; description='Descrição original', status='TODO', dueAt=null e creatorId inalterados. O estado persistido reflete a mesma combinação.",
+      "requirement_reference": "RF11 / B21; decisão de aceite C03: 'A edição é parcial'",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "A persistência é verificada pela listagem de atribuídas (dependência de C04)."
+    },
+    {
+      "test_id": "C03-TC09",
+      "objective": "Verificar a edição parcial: alterar só a descrição preserva o título e o status.",
+      "preconditions": "Usuário autenticado e criador de uma tarefa existente.",
+      "inputs": "PATCH /tasks/:id com o corpo {\"description\":\"Nova descrição\"}",
+      "steps": [
+        "Cadastrar e autenticar um usuário novo.",
+        "Criar a tarefa com title='Manter título' e description='Antiga'.",
+        "Enviar PATCH só com description.",
+        "Verificar a resposta e o estado persistido na listagem de atribuídas."
+      ],
+      "expected_result": "200 com description='Nova descrição', title='Manter título' e status='TODO' preservados.",
+      "requirement_reference": "RF11 / B21",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "A persistência é verificada indiretamente por GET /tasks/assigned."
+    },
+    {
+      "test_id": "C03-TC10",
+      "objective": "Verificar que uma edição sem nenhum campo é rejeitada e preserva a tarefa.",
+      "preconditions": "Usuário autenticado e criador de uma tarefa existente.",
+      "inputs": "PATCH /tasks/:id com o corpo {}",
+      "steps": [
+        "Criar a tarefa.",
+        "Enviar PATCH com corpo vazio.",
+        "Verificar o status e conferir que a tarefa persistida não mudou."
+      ],
+      "expected_result": "422 (README: 'edição sem campos' recebe 422), com a tarefa inalterada. O documento de requisitos fala em 'subconjunto válido de campos', mas não define o resultado para um subconjunto vazio.",
+      "requirement_reference": "RF11 / B21 (subconjunto válido); README, tabela de erros 422",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-TC11",
+      "objective": "Verificar que a edição com um título só de espaços é rejeitada e preserva a tarefa.",
+      "preconditions": "Usuário autenticado e criador de uma tarefa existente.",
+      "inputs": "PATCH /tasks/:id com o corpo {\"title\":\"   \"}",
+      "steps": [
+        "Criar a tarefa com um título válido.",
+        "Enviar PATCH com o título só de espaços.",
+        "Verificar o status e o estado persistido."
+      ],
+      "expected_result": "422 (README e codebase: o título aparado deve conter texto, e o schema de edição deriva do de criação), com o título original preservado. O documento formula o RF10 apenas para a criação, então este caso se apoia na codebase.",
+      "requirement_reference": "RF10 (aplicado à edição pela codebase); RF11 / B21 ('subconjunto válido')",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-TC12",
+      "objective": "Verificar que a edição de um ID válido que não corresponde a nenhuma tarefa retorna 404 e não modifica tarefas.",
+      "preconditions": "Usuário autenticado que possui uma tarefa existente, usada como controle.",
+      "inputs": "PATCH /tasks/<UUID aleatório inexistente> com o corpo {\"title\":\"Título qualquer\"}",
+      "steps": [
+        "Criar uma tarefa de controle e atribuí-la ao próprio usuário.",
+        "Enviar PATCH para um UUID gerado aleatoriamente.",
+        "Verificar o status e o corpo.",
+        "Conferir em GET /tasks/assigned que a tarefa de controle não mudou."
+      ],
+      "expected_result": "404 (pela codebase, corpo {code:'TASK_NOT_FOUND'}). A tarefa de controle continua com os dados originais.",
+      "requirement_reference": "RF11 / B22; decisão de aceite C03: 'IDs de tarefa inexistentes em edição e exclusão retornam HTTP 404'",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "A verificação de que nenhuma tarefa foi modificada se limita às tarefas visíveis ao usuário do teste."
+    },
+    {
+      "test_id": "C03-TC13",
+      "objective": "Verificar o tratamento de um identificador malformado na edição.",
+      "preconditions": "Usuário autenticado.",
+      "inputs": "PATCH /tasks/id-invalido com o corpo {\"title\":\"Novo\"}",
+      "steps": [
+        "Cadastrar e autenticar um usuário.",
+        "Enviar PATCH com um id que não é UUID.",
+        "Verificar o status."
+      ],
+      "expected_result": "422 (README: 'ID malformado' recebe 422). O documento de requisitos só cobre IDs válidos inexistentes (404).",
+      "requirement_reference": "RF11 / B22 (contraste com o ID válido); README, tabela de erros 422",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-TC14",
+      "objective": "Verificar que o criador exclui logicamente a tarefa e que ela deixa de aparecer na listagem de atribuídas.",
+      "preconditions": "Usuário autenticado, criador de uma tarefa atribuída a si mesmo e, portanto, visível em GET /tasks/assigned.",
+      "inputs": "DELETE /tasks/:id",
+      "steps": [
+        "Criar a tarefa e atribuí-la ao próprio criador.",
+        "Confirmar que ela aparece em GET /tasks/assigned.",
+        "Enviar DELETE /tasks/:id.",
+        "Consultar novamente GET /tasks/assigned."
+      ],
+      "expected_result": "DELETE retorna 204 sem corpo (README), confirmando a exclusão. Na consulta seguinte, a tarefa não aparece em GET /tasks/assigned.",
+      "requirement_reference": "RF12 / B23; decisão de aceite C03: 'a exclusão é lógica. Consultas padrão omitem tarefas excluídas'",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "O caráter lógico da exclusão (registro mantido no banco) não é observável pela API; só a omissão nas listagens é verificada. O documento não define o conjunto de 'listagens padrão'; usam-se as rotas de listagem existentes."
+    },
+    {
+      "test_id": "C03-TC15",
+      "objective": "Verificar que a tarefa excluída deixa de aparecer na listagem de atrasadas.",
+      "preconditions": "Usuário autenticado, criador de uma tarefa cujo prazo já venceu e com status TODO. Como não se pode criar uma tarefa com prazo passado, ela é criada com prazo poucos segundos no futuro e o teste aguarda o vencimento.",
+      "inputs": "POST /tasks com dueAt = agora + 3 s; espera de cerca de 5 s; DELETE /tasks/:id",
+      "steps": [
+        "Criar a tarefa com um prazo próximo no futuro.",
+        "Aguardar o prazo vencer.",
+        "Confirmar que a tarefa aparece em GET /tasks/overdue.",
+        "Enviar DELETE /tasks/:id.",
+        "Consultar GET /tasks/overdue de novo."
+      ],
+      "expected_result": "Antes da exclusão, a tarefa aparece em /tasks/overdue. O DELETE retorna 204 e, depois dele, a tarefa não aparece mais em /tasks/overdue.",
+      "requirement_reference": "RF12 / B23; decisão de aceite C03: 'Consultas padrão omitem tarefas excluídas'",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "Depende do relógio do servidor. Uma diferença de relógio maior que 3 s entre o cliente e a API pode fazer a criação falhar com 422 ou a tarefa ainda não estar atrasada; a API não expõe meio de injetar o relógio de fora."
+    },
+    {
+      "test_id": "C03-TC16",
+      "objective": "Verificar que uma tarefa já excluída responde 404 a nova edição e a nova exclusão.",
+      "preconditions": "Usuário autenticado e criador de uma tarefa já excluída logicamente.",
+      "inputs": "PATCH /tasks/:id {\"title\":\"Após exclusão\"}; DELETE /tasks/:id (segunda vez)",
+      "steps": [
+        "Criar e excluir a tarefa.",
+        "Enviar PATCH para o mesmo id.",
+        "Enviar DELETE novamente para o mesmo id."
+      ],
+      "expected_result": "404 nas duas operações (README: 'Uma tarefa excluída passa a responder 404 nas mutações'). O documento de requisitos não trata explicitamente desse caso.",
+      "requirement_reference": "RF11, RF12; decisão de aceite C03 (exclusão lógica, 404 para inexistentes); README 'Edição e atribuição'",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C03-TC17",
+      "objective": "Verificar que a exclusão de um ID válido inexistente retorna 404 e não exclui tarefas.",
+      "preconditions": "Usuário autenticado com uma tarefa de controle atribuída a si mesmo.",
+      "inputs": "DELETE /tasks/<UUID aleatório inexistente>",
+      "steps": [
+        "Criar a tarefa de controle e atribuí-la ao próprio usuário.",
+        "Enviar DELETE para um UUID aleatório.",
+        "Verificar o status e o corpo.",
+        "Confirmar que a tarefa de controle continua em GET /tasks/assigned."
+      ],
+      "expected_result": "404 (pela codebase, code='TASK_NOT_FOUND'). A tarefa de controle continua listada.",
+      "requirement_reference": "RF12 / B24",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": "A verificação de que nada foi excluído se limita às tarefas visíveis ao usuário do teste."
+    },
+    {
+      "test_id": "C03-TC18",
+      "objective": "Verificar o tratamento de um identificador malformado na exclusão.",
+      "preconditions": "Usuário autenticado.",
+      "inputs": "DELETE /tasks/nao-e-uuid",
+      "steps": [
+        "Cadastrar e autenticar um usuário.",
+        "Enviar DELETE com um id que não é UUID.",
+        "Verificar o status."
+      ],
+      "expected_result": "422 (README: 'ID malformado'). O documento de requisitos não define esse caso.",
+      "requirement_reference": "RF12 / B24 (contraste com o ID válido); README, tabela de erros 422",
+      "automation_file": "tests/c03-task-management.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    }
+  ],
+  "automation_files": [
+    {
+      "path": "tests/c03-task-management.test.ts",
+      "content": "import { describe, it, expect } from 'vitest';\nimport { randomUUID } from 'node:crypto';\n\n// Base URL of a running API instance (README: http://localhost:3000 by default).\nconst BASE_URL = (process.env.API_BASE_URL ?? 'http://localhost:3000').replace(/\\/$/, '');\nconst UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\n\ninterface ApiResponse {\n  status: number;\n  body: any;\n}\n\ninterface Actor {\n  id: string;\n  token: string;\n}\n\nasync function call(\n  method: string,\n  path: string,\n  opts: { token?: string; body?: unknown } = {},\n): Promise<ApiResponse> {\n  const headers: Record<string, string> = {};\n  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';\n  if (opts.token) headers['Authorization'] = `Bearer ${opts.token}`;\n  const res = await fetch(`${BASE_URL}${path}`, {\n    method,\n    headers,\n    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),\n  });\n  const text = await res.text();\n  let body: any = null;\n  if (text) {\n    try {\n      body = JSON.parse(text);\n    } catch {\n      body = text;\n    }\n  }\n  return { status: res.status, body };\n}\n\n// C01/C02 dependency: register and log in a fresh user.\nasync function newActor(): Promise<Actor> {\n  const email = `c03.${randomUUID()}@example.com`;\n  const password = 'senhaSegura123';\n  const reg = await call('POST', '/users', { body: { name: 'Pessoa C03', email, password } });\n  expect(reg.status).toBe(201);\n  const login = await call('POST', '/sessions', { body: { email, password } });\n  expect(login.status).toBe(201);\n  return { id: reg.body.id, token: login.body.token };\n}\n\nasync function createTask(actor: Actor, body: Record<string, unknown>) {\n  const res = await call('POST', '/tasks', { token: actor.token, body });\n  expect(res.status).toBe(201);\n  return res.body;\n}\n\n// C04 dependency: assign the task to its own creator so it becomes observable in GET /tasks/assigned.\nasync function assignToSelf(actor: Actor, taskId: string) {\n  const res = await call('PATCH', `/tasks/${taskId}/assignee`, {\n    token: actor.token,\n    body: { assigneeId: actor.id },\n  });\n  expect(res.status).toBe(200);\n}\n\nasync function listAssigned(actor: Actor): Promise<any[]> {\n  const res = await call('GET', '/tasks/assigned', { token: actor.token });\n  expect(res.status).toBe(200);\n  expect(Array.isArray(res.body)).toBe(true);\n  return res.body;\n}\n\nasync function listOverdue(actor: Actor): Promise<any[]> {\n  const res = await call('GET', '/tasks/overdue', { token: actor.token });\n  expect(res.status).toBe(200);\n  expect(Array.isArray(res.body)).toBe(true);\n  return res.body;\n}\n\nasync function persistedTask(actor: Actor, taskId: string) {\n  const list = await listAssigned(actor);\n  return list.find(t => t.id === taskId);\n}\n\nconst sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));\n\ndescribe('C03 - Gerenciamento de tarefas', () => {\n  describe('RF09 - Criar tarefa', () => {\n    it('C03-TC01 [B17] cria tarefa com título e descrição, persistida em TODO', async () => {\n      const actor = await newActor();\n      const res = await call('POST', '/tasks', {\n        token: actor.token,\n        body: { title: 'Revisar o relatório', description: 'Conferir os totais' },\n      });\n      expect(res.status).toBe(201);\n      expect(res.body.id).toMatch(UUID_RE);\n      expect(res.body.creatorId).toBe(actor.id);\n      expect(res.body.title).toBe('Revisar o relatório');\n      expect(res.body.description).toBe('Conferir os totais');\n      expect(res.body.status).toBe('TODO');\n      expect(res.body.dueAt).toBeNull();\n      expect(res.body.overdue).toBe(false);\n\n      await assignToSelf(actor, res.body.id);\n      const stored = await persistedTask(actor, res.body.id);\n      expect(stored).toBeDefined();\n      expect(stored.title).toBe('Revisar o relatório');\n      expect(stored.description).toBe('Conferir os totais');\n      expect(stored.status).toBe('TODO');\n    });\n\n    it('C03-TC02 [B18] aceita criação sem descrição e persiste em TODO', async () => {\n      const actor = await newActor();\n      const res = await call('POST', '/tasks', { token: actor.token, body: { title: 'Tarefa sem descrição' } });\n      expect(res.status).toBe(201);\n      expect(res.body.title).toBe('Tarefa sem descrição');\n      expect(res.body.description).toBeNull();\n      expect(res.body.status).toBe('TODO');\n\n      await assignToSelf(actor, res.body.id);\n      const stored = await persistedTask(actor, res.body.id);\n      expect(stored).toBeDefined();\n      expect(stored.status).toBe('TODO');\n      expect(stored.description).toBeNull();\n    });\n  });\n\n  describe('RF10 - Validar título', () => {\n    it('C03-TC03 [B19] aceita título com conteúdo e espaços nas extremidades', async () => {\n      const actor = await newActor();\n      const res = await call('POST', '/tasks', {\n        token: actor.token,\n        body: { title: '   Planejar sprint   ', description: 'Itens do backlog' },\n      });\n      expect(res.status).toBe(201);\n      expect(res.body.status).toBe('TODO');\n      // README: title has surrounding spaces removed.\n      expect(res.body.title).toBe('Planejar sprint');\n    });\n\n    it('C03-TC04 [B20] rejeita título vazio com 422', async () => {\n      const actor = await newActor();\n      const res = await call('POST', '/tasks', {\n        token: actor.token,\n        body: { title: '', description: 'Descrição válida' },\n      });\n      expect(res.status).toBe(422);\n      expect(res.body.code).toBe('VALIDATION_ERROR');\n      expect(res.body.fields).toContain('title');\n    });\n\n    it('C03-TC05 [B20] rejeita título composto apenas por espaços com 422', async () => {\n      const actor = await newActor();\n      const res = await call('POST', '/tasks', {\n        token: actor.token,\n        body: { title: '     ', description: 'Descrição válida' },\n      });\n      expect(res.status).toBe(422);\n      expect(res.body.code).toBe('VALIDATION_ERROR');\n      expect(res.body.fields).toContain('title');\n    });\n\n    it('C03-TC06 [RF10] rejeita criação sem o campo title com 422', async () => {\n      const actor = await newActor();\n      const res = await call('POST', '/tasks', {\n        token: actor.token,\n        body: { description: 'Somente descrição' },\n      });\n      expect(res.status).toBe(422);\n    });\n\n    it('C03-TC07 [nasce em TODO] rejeita definição de status na criação com 422', async () => {\n      const actor = await newActor();\n      const res = await call('POST', '/tasks', {\n        token: actor.token,\n        body: { title: 'Tentar status', status: 'DONE' },\n      });\n      expect(res.status).toBe(422);\n    });\n  });\n\n  describe('RF11 - Editar tarefa', () => {\n    it('C03-TC08 [B21] edição apenas do título preserva os demais campos', async () => {\n      const actor = await newActor();\n      const task = await createTask(actor, { title: 'Título original', description: 'Descrição original' });\n\n      const res = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { title: 'Título alterado' } });\n      expect(res.status).toBe(200);\n      expect(res.body.id).toBe(task.id);\n      expect(res.body.title).toBe('Título alterado');\n      expect(res.body.description).toBe('Descrição original');\n      expect(res.body.status).toBe('TODO');\n      expect(res.body.dueAt).toBeNull();\n      expect(res.body.creatorId).toBe(actor.id);\n\n      await assignToSelf(actor, task.id);\n      const stored = await persistedTask(actor, task.id);\n      expect(stored).toBeDefined();\n      expect(stored.title).toBe('Título alterado');\n      expect(stored.description).toBe('Descrição original');\n      expect(stored.status).toBe('TODO');\n    });\n\n    it('C03-TC09 [B21] edição apenas da descrição preserva título e status', async () => {\n      const actor = await newActor();\n      const task = await createTask(actor, { title: 'Manter título', description: 'Antiga' });\n\n      const res = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { description: 'Nova descrição' } });\n      expect(res.status).toBe(200);\n      expect(res.body.description).toBe('Nova descrição');\n      expect(res.body.title).toBe('Manter título');\n      expect(res.body.status).toBe('TODO');\n\n      await assignToSelf(actor, task.id);\n      const stored = await persistedTask(actor, task.id);\n      expect(stored).toBeDefined();\n      expect(stored.description).toBe('Nova descrição');\n      expect(stored.title).toBe('Manter título');\n    });\n\n    it('C03-TC10 [B21/README] edição sem campos retorna 422 e preserva a tarefa', async () => {\n      const actor = await newActor();\n      const task = await createTask(actor, { title: 'Sem mudança', description: 'Original' });\n      await assignToSelf(actor, task.id);\n\n      const res = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: {} });\n      expect(res.status).toBe(422);\n\n      const stored = await persistedTask(actor, task.id);\n      expect(stored).toBeDefined();\n      expect(stored.title).toBe('Sem mudança');\n      expect(stored.description).toBe('Original');\n    });\n\n    it('C03-TC11 [RF10 na edição] título só de espaços na edição retorna 422 e preserva a tarefa', async () => {\n      const actor = await newActor();\n      const task = await createTask(actor, { title: 'Título válido' });\n      await assignToSelf(actor, task.id);\n\n      const res = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { title: '   ' } });\n      expect(res.status).toBe(422);\n\n      const stored = await persistedTask(actor, task.id);\n      expect(stored).toBeDefined();\n      expect(stored.title).toBe('Título válido');\n    });\n\n    it('C03-TC12 [B22] edição de ID inexistente retorna 404 e não modifica tarefas', async () => {\n      const actor = await newActor();\n      const control = await createTask(actor, { title: 'Controle', description: 'Intacta' });\n      await assignToSelf(actor, control.id);\n\n      const res = await call('PATCH', `/tasks/${randomUUID()}`, { token: actor.token, body: { title: 'Título qualquer' } });\n      expect(res.status).toBe(404);\n      expect(res.body.code).toBe('TASK_NOT_FOUND');\n\n      const stored = await persistedTask(actor, control.id);\n      expect(stored).toBeDefined();\n      expect(stored.title).toBe('Controle');\n      expect(stored.description).toBe('Intacta');\n      expect(stored.status).toBe('TODO');\n    });\n\n    it('C03-TC13 [README] edição com ID malformado retorna 422', async () => {\n      const actor = await newActor();\n      const res = await call('PATCH', '/tasks/id-invalido', { token: actor.token, body: { title: 'Novo' } });\n      expect(res.status).toBe(422);\n    });\n  });\n\n  describe('RF12 - Excluir tarefa', () => {\n    it('C03-TC14 [B23] exclusão lógica remove a tarefa da listagem de atribuídas', async () => {\n      const actor = await newActor();\n      const task = await createTask(actor, { title: 'Para excluir' });\n      await assignToSelf(actor, task.id);\n      expect(await persistedTask(actor, task.id)).toBeDefined();\n\n      const res = await call('DELETE', `/tasks/${task.id}`, { token: actor.token });\n      expect(res.status).toBe(204);\n      expect(res.body).toBeNull();\n\n      expect(await persistedTask(actor, task.id)).toBeUndefined();\n    });\n\n    it('C03-TC15 [B23] tarefa excluída deixa de aparecer na listagem de atrasadas', async () => {\n      const actor = await newActor();\n      const dueAt = new Date(Date.now() + 3000).toISOString();\n      const task = await createTask(actor, { title: 'Vence logo', dueAt });\n\n      await sleep(5000);\n      const before = await listOverdue(actor);\n      expect(before.some(t => t.id === task.id)).toBe(true);\n\n      const res = await call('DELETE', `/tasks/${task.id}`, { token: actor.token });\n      expect(res.status).toBe(204);\n\n      const after = await listOverdue(actor);\n      expect(after.some(t => t.id === task.id)).toBe(false);\n    }, 20000);\n\n    it('C03-TC16 [README] tarefa excluída responde 404 em nova edição e nova exclusão', async () => {\n      const actor = await newActor();\n      const task = await createTask(actor, { title: 'Excluir duas vezes' });\n      const first = await call('DELETE', `/tasks/${task.id}`, { token: actor.token });\n      expect(first.status).toBe(204);\n\n      const edit = await call('PATCH', `/tasks/${task.id}`, { token: actor.token, body: { title: 'Após exclusão' } });\n      expect(edit.status).toBe(404);\n\n      const second = await call('DELETE', `/tasks/${task.id}`, { token: actor.token });\n      expect(second.status).toBe(404);\n    });\n\n    it('C03-TC17 [B24] exclusão de ID inexistente retorna 404 e não exclui tarefas', async () => {\n      const actor = await newActor();\n      const control = await createTask(actor, { title: 'Controle exclusão' });\n      await assignToSelf(actor, control.id);\n\n      const res = await call('DELETE', `/tasks/${randomUUID()}`, { token: actor.token });\n      expect(res.status).toBe(404);\n      expect(res.body.code).toBe('TASK_NOT_FOUND');\n\n      const stored = await persistedTask(actor, control.id);\n      expect(stored).toBeDefined();\n      expect(stored.title).toBe('Controle exclusão');\n    });\n\n    it('C03-TC18 [README] exclusão com ID malformado retorna 422', async () => {\n      const actor = await newActor();\n      const res = await call('DELETE', '/tasks/nao-e-uuid', { token: actor.token });\n      expect(res.status).toBe(422);\n    });\n  });\n});\n"
+    }
+  ],
+  "gaps": [
+    "O documento de requisitos não especifica endpoints, métodos, payloads nem códigos de sucesso (201/200/204). Esses contratos foram extraídos do README e da codebase (POST /tasks, PATCH /tasks/:id, DELETE /tasks/:id).",
+    "Não existe rota de consulta de tarefa por id nem listagem geral das tarefas do criador. A persistência (B17, B18, B21) e a preservação (B22, B24) só são observáveis via GET /tasks/assigned depois de atribuir a tarefa ao próprio criador, o que depende de C04.",
+    "A ausência de persistência após um 422 (B20) não é observável pela API: uma tarefa rejeitada não tem id e não há listagem geral. Os testes verificam apenas o 422.",
+    "O documento não define o que são 'listagens padrão' (B23). Foram usadas as únicas listagens da API, /tasks/assigned e /tasks/overdue. O caráter lógico da exclusão (registro mantido no banco) não é observável pela API.",
+    "A verificação de omissão na listagem de atrasadas exige um prazo vencido. Como prazos passados são recusados na criação, o teste C03-TC15 espera o prazo vencer, o que o torna sensível à diferença de relógio entre o cliente e a API; não há como injetar o relógio de fora.",
+    "O documento não define comprimento máximo para título ou descrição, nem se uma descrição vazia ('') é válida.",
+    "O documento não define o comportamento para edição sem campos, título vazio na edição, ID malformado, mutações sobre tarefa já excluída, campos desconhecidos ou status na criação. Os resultados esperados desses casos (422/404) vêm do README e da codebase.",
+    "O documento não define o formato nem o código do corpo de erro. Os valores 'VALIDATION_ERROR', 'TASK_NOT_FOUND' e 'fields' vêm da codebase (middlewares/errors.ts).",
+    "O documento não define se a descrição pode ser removida (valor nulo) na edição. O README indica que valores nulos na entrada recebem 422 e que limpar campos não é suportado.",
+    "O documento não fixa a ordem de verificação entre 404 (tarefa inexistente) e 403 (não criador). Os casos de permissão pertencem a C04 e não foram cobertos aqui.",
+    "A execução dos testes requer a API em execução, acessível pela variável API_BASE_URL (padrão http://localhost:3000), e Vitest, que não consta nas dependências do backend."
+  ]
+}

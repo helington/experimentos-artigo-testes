@@ -1,0 +1,383 @@
+{
+  "scenario_id": "C02",
+  "test_cases": [
+    {
+      "test_id": "C02-TC01",
+      "objective": "Verificar que o login com credenciais corretas emite um token de sessão opaco com validade de 60 minutos (expiresAt = emissão + 60 min).",
+      "preconditions": "API em execução e conectada ao PostgreSQL. Conta cadastrada via POST /users (C01) com e-mail único e senha válida.",
+      "inputs": "POST /sessions com {\"email\": <e-mail cadastrado>, \"password\": \"SenhaValida123\"}",
+      "steps": [
+        "Cadastrar um usuário via POST /users com name, e-mail único e senha 'SenhaValida123'.",
+        "Registrar o instante imediatamente antes da requisição de login.",
+        "Enviar POST /sessions com o e-mail e a senha corretos.",
+        "Registrar o instante imediatamente após a resposta.",
+        "Verificar status, corpo e formato do token, e comparar expiresAt com o intervalo [antes + 60 min, depois + 60 min]."
+      ],
+      "expected_result": "HTTP 201 com corpo JSON contendo 'token' (string opaca de 43 caracteres base64url, conforme randomBytes(32).toString('base64url') na codebase, sem estrutura JWT) e 'expiresAt' (data ISO) igual ao instante de emissão + 60 minutos, dentro da tolerância do intervalo medido.",
+      "requirement_reference": "RF05 / B09; Decisões de aceite C02 ('Emitir token opaco revogável válido por 60 minutos'); README 'Contrato HTTP' (POST /sessions → 201 com token, expiresAt) e 'Sessões'; sessions.service.ts login().",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC02",
+      "objective": "Verificar com relógio controlado que expiresAt é exatamente o instante de emissão + 60 minutos.",
+      "preconditions": "PostgreSQL com migrations aplicadas, DATABASE_URL configurada e Prisma Client gerado. Aplicação instanciada em processo via createApp(db, clock) com relógio injetável (backend/src/app.ts). Relógio fixado em 2026-10-15T12:00:00.000Z.",
+      "inputs": "Relógio = 2026-10-15T12:00:00.000Z; POST /sessions com credenciais corretas de conta recém-cadastrada.",
+      "steps": [
+        "Fixar o relógio injetado em 2026-10-15T12:00:00.000Z.",
+        "Cadastrar usuário via POST /users.",
+        "Enviar POST /sessions com credenciais corretas.",
+        "Comparar expiresAt com 2026-10-15T13:00:00.000Z."
+      ],
+      "expected_result": "HTTP 201 e expiresAt == '2026-10-15T13:00:00.000Z'.",
+      "requirement_reference": "RF05 / B09; Decisões de aceite C02 (validade de 60 minutos); README 'Sessões'; app.ts (injeção de relógio).",
+      "automation_file": "backend/tests/c02-session-expiry.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC03",
+      "objective": "Verificar que o token continua aceito em rota protegida no último instante antes de completar 60 minutos.",
+      "preconditions": "Mesma infraestrutura do C02-TC02 (createApp com relógio injetado). Token emitido com relógio em 2026-10-15T12:00:00.000Z.",
+      "inputs": "Relógio avançado para 2026-10-15T12:59:59.999Z; GET /tasks/assigned com Authorization: Bearer <token>.",
+      "steps": [
+        "Fixar relógio em 2026-10-15T12:00:00.000Z, cadastrar usuário e fazer login.",
+        "Avançar o relógio para 2026-10-15T12:59:59.999Z.",
+        "Chamar GET /tasks/assigned com o token."
+      ],
+      "expected_result": "HTTP 200 com array JSON (acesso concedido).",
+      "requirement_reference": "B09 (validade de 60 minutos); README 'Sessões' ('válido até o instante imediatamente anterior a expiresAt'); sessions.repository.ts active() (expiresAt > now).",
+      "automation_file": "backend/tests/c02-session-expiry.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC04",
+      "objective": "Verificar que rota protegida retorna HTTP 401 para token expirado (exatamente 60 minutos e após).",
+      "preconditions": "Mesma infraestrutura do C02-TC02. Token emitido com relógio em 2026-10-15T12:00:00.000Z.",
+      "inputs": "Relógio em 2026-10-15T13:00:00.000Z e depois em 2026-10-15T14:00:00.000Z; GET /tasks/assigned com o token.",
+      "steps": [
+        "Fixar relógio em 2026-10-15T12:00:00.000Z, cadastrar usuário e fazer login.",
+        "Avançar relógio para 2026-10-15T13:00:00.000Z e chamar GET /tasks/assigned com o token.",
+        "Avançar relógio para 2026-10-15T14:00:00.000Z e repetir a chamada."
+      ],
+      "expected_result": "HTTP 401 em ambas as chamadas, com corpo {\"code\":\"INVALID_SESSION\"} (código da codebase); acesso não concedido.",
+      "requirement_reference": "Decisões de aceite C02 ('Rotas protegidas retornam HTTP 401 para token ... expirado'); B09; README tabela HTTP 401 e 'Sessões'; errors.ts (INVALID_SESSION → 401).",
+      "automation_file": "backend/tests/c02-session-expiry.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC05",
+      "objective": "Verificar que o logout com token expirado é recusado com HTTP 401.",
+      "preconditions": "Mesma infraestrutura do C02-TC02. Token emitido às 12:00:00.000Z e relógio avançado para 13:00:00.000Z.",
+      "inputs": "DELETE /sessions com Authorization: Bearer <token expirado>.",
+      "steps": [
+        "Fixar relógio em 2026-10-15T12:00:00.000Z, cadastrar usuário e fazer login.",
+        "Avançar relógio para 2026-10-15T13:00:00.000Z.",
+        "Enviar DELETE /sessions com o token."
+      ],
+      "expected_result": "HTTP 401 com {\"code\":\"INVALID_SESSION\"} (comportamento da codebase: revoke só remove sessões com expiresAt > now e lança INVALID_SESSION quando nada é removido). O documento de requisitos não define esse comportamento explicitamente.",
+      "requirement_reference": "Codebase: sessions.service.ts logout(), sessions.repository.ts revoke(); README tabela HTTP 401. Documento: Decisões de aceite C02 (apenas implicitamente).",
+      "automation_file": "backend/tests/c02-session-expiry.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC06",
+      "objective": "Verificar que o login com senha não vazia incorreta para conta existente retorna HTTP 401 sem token.",
+      "preconditions": "Conta cadastrada com senha 'SenhaValida123'.",
+      "inputs": "POST /sessions com {\"email\": <e-mail cadastrado>, \"password\": \"SenhaErrada999\"}",
+      "steps": [
+        "Cadastrar usuário.",
+        "Enviar POST /sessions com o e-mail correto e senha 'SenhaErrada999'.",
+        "Verificar status e ausência de token no corpo."
+      ],
+      "expected_result": "HTTP 401, corpo {\"code\":\"INVALID_CREDENTIALS\"} (código da codebase) e sem campo 'token'.",
+      "requirement_reference": "RF05 / B10; RF06; README tabela HTTP 401; errors.ts (INVALID_CREDENTIALS → 401).",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC07",
+      "objective": "Verificar que o login com e-mail em formato válido não cadastrado e senha não vazia retorna HTTP 401 sem token.",
+      "preconditions": "E-mail gerado aleatoriamente (UUID) garantidamente não cadastrado.",
+      "inputs": "POST /sessions com {\"email\": \"c02-nao-cadastrado-<uuid>@example.com\", \"password\": \"SenhaValida123\"}",
+      "steps": [
+        "Gerar e-mail único não cadastrado.",
+        "Enviar POST /sessions com esse e-mail e senha não vazia.",
+        "Verificar status e ausência de token."
+      ],
+      "expected_result": "HTTP 401, corpo {\"code\":\"INVALID_CREDENTIALS\"} e sem campo 'token'.",
+      "requirement_reference": "RF06 / B11; README tabela HTTP 401.",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC08",
+      "objective": "Verificar que as respostas para senha incorreta e e-mail inexistente são indistinguíveis (mesmo status e mesmo corpo).",
+      "preconditions": "Conta cadastrada; outro e-mail não cadastrado.",
+      "inputs": "POST /sessions (e-mail existente + senha errada) e POST /sessions (e-mail inexistente + senha não vazia).",
+      "steps": [
+        "Executar login com senha errada para conta existente.",
+        "Executar login com e-mail inexistente.",
+        "Comparar status e corpos."
+      ],
+      "expected_result": "Ambas retornam HTTP 401 com corpo idêntico {\"code\":\"INVALID_CREDENTIALS\"} (comportamento da codebase: mesmo DomainError para ambos os casos). O documento só exige HTTP 401 sem token em ambos; a igualdade de corpo é derivada da codebase.",
+      "requirement_reference": "B10, B11; sessions.service.ts login() (INVALID_CREDENTIALS para usuário inexistente ou senha incorreta).",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC09",
+      "objective": "Verificar que o login com e-mail conhecido e senha vazia é recusado por validação com HTTP 422 sem token.",
+      "preconditions": "Conta cadastrada.",
+      "inputs": "POST /sessions com {\"email\": <e-mail cadastrado>, \"password\": \"\"}",
+      "steps": [
+        "Cadastrar usuário.",
+        "Enviar POST /sessions com o e-mail e password vazio.",
+        "Verificar status, corpo e ausência de token."
+      ],
+      "expected_result": "HTTP 422 com corpo {\"code\":\"VALIDATION_ERROR\", \"fields\": [\"password\"]} (formato da codebase/README) e sem campo 'token'.",
+      "requirement_reference": "RF06 / B12; README ('O corpo de erro contém code. Falhas de schema também incluem fields'); sessions.schemas.ts (password: z.string().min(1)); errors.ts.",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC10",
+      "objective": "Verificar que o login aceita o e-mail cadastrado informado com diferença apenas de maiúsculas/minúsculas.",
+      "preconditions": "Conta cadastrada com e-mail em minúsculas.",
+      "inputs": "POST /sessions com o e-mail cadastrado convertido para maiúsculas e a senha correta.",
+      "steps": [
+        "Cadastrar usuário com e-mail em minúsculas.",
+        "Enviar POST /sessions com o mesmo e-mail em maiúsculas e senha correta."
+      ],
+      "expected_result": "HTTP 201 com 'token' e 'expiresAt' (comportamento da codebase: emailSchema normaliza para minúsculas também no login). O documento só define comparação sem distinção de caixa explicitamente para o cadastro (C01).",
+      "requirement_reference": "RF05 (login por e-mail e senha); codebase: sessions.schemas.ts usa emailSchema de users.schemas.ts (trim + toLowerCase); README 'Cadastro' (e-mail armazenado em minúsculas).",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC11",
+      "objective": "Verificar que o login com e-mail malformado é recusado por validação com HTTP 422 sem token.",
+      "preconditions": "Nenhuma.",
+      "inputs": "POST /sessions com {\"email\": \"email-malformado\", \"password\": \"SenhaValida123\"}",
+      "steps": [
+        "Enviar POST /sessions com e-mail sem formato válido.",
+        "Verificar status e corpo."
+      ],
+      "expected_result": "HTTP 422 com {\"code\":\"VALIDATION_ERROR\"} e 'fields' contendo 'email'; sem 'token' (comportamento da codebase). O documento não define explicitamente o tratamento de e-mail malformado no login.",
+      "requirement_reference": "Codebase: sessions.schemas.ts (email: emailSchema); README tabela HTTP 422 ('Campos inválidos'). Documento: RF06 (indiretamente).",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC12",
+      "objective": "Verificar que o logout com token válido encerra a sessão (HTTP 204) e invalida o token imediatamente.",
+      "preconditions": "Conta cadastrada e token obtido via login; token confirmado como válido em rota protegida.",
+      "inputs": "DELETE /sessions com Authorization: Bearer <token>; em seguida GET /tasks/assigned com o mesmo token.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Confirmar que GET /tasks/assigned com o token retorna 200.",
+        "Enviar DELETE /sessions com o token.",
+        "Imediatamente chamar GET /tasks/assigned com o mesmo token."
+      ],
+      "expected_result": "DELETE /sessions retorna HTTP 204 sem corpo; a chamada imediatamente posterior retorna HTTP 401 ({\"code\":\"INVALID_SESSION\"}).",
+      "requirement_reference": "RF07 / B13; Decisões de aceite C02 ('O logout invalida o token imediatamente'); README (DELETE /sessions → 204 sem corpo).",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC13",
+      "objective": "Verificar que um token invalidado por logout não concede acesso a operação protegida de mutação e que a operação não é executada.",
+      "preconditions": "Usuário com tarefa criada e atribuída a si mesmo (dependência de C03/C04: POST /tasks e PATCH /tasks/:id/assignee), para permitir observar a tarefa via GET /tasks/assigned. Token A revogado por logout; token B ativo do mesmo usuário para verificação.",
+      "inputs": "PATCH /tasks/:id com {\"title\": \"Título alterado após logout\"} usando o token revogado.",
+      "steps": [
+        "Cadastrar usuário, fazer login duas vezes (tokens A e B).",
+        "Com o token A, criar tarefa com título 'Tarefa original C02' e atribuí-la ao próprio usuário.",
+        "Fazer logout com o token A.",
+        "Enviar PATCH /tasks/:id com novo título usando o token A.",
+        "Com o token B, consultar GET /tasks/assigned e localizar a tarefa."
+      ],
+      "expected_result": "O PATCH com token revogado retorna HTTP 401 ({\"code\":\"INVALID_SESSION\"}); a tarefa permanece com o título 'Tarefa original C02'.",
+      "requirement_reference": "RF07 / B14; Decisões de aceite C02 (401 para token revogado); RF08.",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC14",
+      "objective": "Verificar que o logout invalida apenas a sessão do token informado, mantendo outras sessões do mesmo usuário ativas.",
+      "preconditions": "Conta cadastrada com duas sessões (dois logins).",
+      "inputs": "DELETE /sessions com token A; GET /tasks/assigned com token B e com token A.",
+      "steps": [
+        "Cadastrar usuário e fazer login duas vezes (tokens A e B).",
+        "Enviar DELETE /sessions com token A.",
+        "Chamar GET /tasks/assigned com token B.",
+        "Chamar GET /tasks/assigned com token A."
+      ],
+      "expected_result": "Token B continua aceito (HTTP 200); token A retorna HTTP 401. Comportamento derivado da codebase (revogação por digest do token); o documento fala em encerrar 'a sessão' associada ao token, sem detalhar múltiplas sessões.",
+      "requirement_reference": "RF07 / B13 ('a sessão é encerrada e o token é invalidado'); codebase: sessions.repository.ts revoke(tokenHash).",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC15",
+      "objective": "Verificar que um segundo logout com o mesmo token já revogado é recusado.",
+      "preconditions": "Token já revogado por logout.",
+      "inputs": "DELETE /sessions repetido com o mesmo token.",
+      "steps": [
+        "Cadastrar usuário, fazer login e logout (204).",
+        "Enviar novamente DELETE /sessions com o mesmo token."
+      ],
+      "expected_result": "HTTP 401 com {\"code\":\"INVALID_SESSION\"} (comportamento da codebase). O documento não define o resultado de logout repetido.",
+      "requirement_reference": "RF07 (impedir reutilização da sessão após logout); codebase: sessions.service.ts logout() (count 0 → INVALID_SESSION).",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC16",
+      "objective": "Verificar que o logout sem token é recusado com HTTP 401.",
+      "preconditions": "Nenhuma.",
+      "inputs": "DELETE /sessions sem cabeçalho Authorization.",
+      "steps": [
+        "Enviar DELETE /sessions sem Authorization."
+      ],
+      "expected_result": "HTTP 401 com {\"code\":\"INVALID_SESSION\"} (comportamento da codebase: bearerToken lança INVALID_SESSION). O documento não define explicitamente.",
+      "requirement_reference": "Codebase: sessions.controller.ts logout() e middlewares/authentication.ts bearerToken(); README tabela HTTP 401 (token ausente).",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC17",
+      "objective": "Verificar que um token válido concede acesso a rotas protegidas de leitura e de mutação.",
+      "preconditions": "Conta cadastrada e token válido obtido via login.",
+      "inputs": "GET /tasks/assigned e POST /tasks {\"title\": \"Tarefa autenticada C02\"} com Authorization: Bearer <token>.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Chamar GET /tasks/assigned com o token.",
+        "Chamar POST /tasks com título válido e o token."
+      ],
+      "expected_result": "GET /tasks/assigned retorna HTTP 200 com array; POST /tasks retorna HTTP 201 com a tarefa cujo creatorId é o id do usuário autenticado e status 'TODO'.",
+      "requirement_reference": "RF08 / B15; RF05 / B09; README Contrato HTTP.",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC18",
+      "objective": "Verificar que requisições sem token a rotas protegidas retornam HTTP 401 e não executam a operação.",
+      "preconditions": "Usuário com tarefa criada e atribuída a si mesmo (dependência C03/C04) e token válido apenas para verificação posterior.",
+      "inputs": "GET /tasks/assigned, GET /tasks/overdue, POST /tasks e PATCH /tasks/:id {\"title\": \"Alterado sem token\"} sem cabeçalho Authorization.",
+      "steps": [
+        "Cadastrar usuário, fazer login, criar tarefa 'Tarefa protegida C02' e atribuí-la a si mesmo.",
+        "Chamar GET /tasks/assigned, GET /tasks/overdue e POST /tasks sem Authorization.",
+        "Chamar PATCH /tasks/:id sem Authorization com novo título.",
+        "Com o token válido, consultar GET /tasks/assigned e verificar o título da tarefa."
+      ],
+      "expected_result": "Todas as chamadas sem token retornam HTTP 401 ({\"code\":\"INVALID_SESSION\"}); a tarefa mantém o título 'Tarefa protegida C02'.",
+      "requirement_reference": "RF08 / B16; Decisões de aceite C02 (401 para token ausente); README tabela HTTP 401.",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC19",
+      "objective": "Verificar que token inválido (bem formado mas nunca emitido) é recusado com HTTP 401 em rota protegida.",
+      "preconditions": "Nenhuma.",
+      "inputs": "GET /tasks/assigned com Authorization: Bearer <43 caracteres base64url aleatórios não emitidos>.",
+      "steps": [
+        "Gerar 32 bytes aleatórios codificados em base64url (43 caracteres).",
+        "Chamar GET /tasks/assigned com esse token."
+      ],
+      "expected_result": "HTTP 401 com {\"code\":\"INVALID_SESSION\"}.",
+      "requirement_reference": "Decisões de aceite C02 (401 para token inválido); RF08; README tabela HTTP 401.",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC20",
+      "objective": "Verificar que cabeçalhos Authorization malformados (esquema diferente de Bearer, token adulterado/truncado, Bearer vazio) são recusados com HTTP 401.",
+      "preconditions": "Token válido obtido via login (para derivar variações malformadas).",
+      "inputs": "Authorization: 'Basic <token>'; 'Bearer <token sem o último caractere>'; 'Bearer <token + caractere extra>'; 'Bearer '; '<token>' sem esquema.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Para cada variação de cabeçalho, chamar GET /tasks/assigned.",
+        "Confirmar ao final que o token original ainda é aceito com 'Bearer <token>'."
+      ],
+      "expected_result": "Todas as variações malformadas retornam HTTP 401 ({\"code\":\"INVALID_SESSION\"}); o cabeçalho correto retorna 200.",
+      "requirement_reference": "Decisões de aceite C02 (401 para token inválido); README ('Authorization: Bearer <token>'); middlewares/authentication.ts (regex ^Bearer ([A-Za-z0-9_-]{43})$).",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC21",
+      "objective": "Verificar que cada login emite um token distinto (tokens não reutilizados entre sessões).",
+      "preconditions": "Conta cadastrada.",
+      "inputs": "Dois POST /sessions consecutivos com credenciais corretas.",
+      "steps": [
+        "Cadastrar usuário.",
+        "Fazer login duas vezes.",
+        "Comparar os tokens e validar ambos em GET /tasks/assigned."
+      ],
+      "expected_result": "Os dois tokens são diferentes e ambos são aceitos (HTTP 200). Derivado da codebase (randomBytes por login); o documento não trata explicitamente de múltiplos logins.",
+      "requirement_reference": "B09 (token de sessão opaco); codebase: sessions.service.ts login() (randomBytes(32)).",
+      "automation_file": "backend/tests/c02-authentication.api.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C02-TC22",
+      "objective": "Verificar que um token válido continua aceito após reinício da aplicação (persistência da sessão).",
+      "preconditions": "API em execução via Docker Compose ou Node local; token válido emitido há menos de 60 minutos.",
+      "inputs": "Token emitido antes do reinício; GET /tasks/assigned após reinício.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Reiniciar o processo da API (ex.: docker compose restart api).",
+        "Chamar GET /tasks/assigned com o token dentro da validade."
+      ],
+      "expected_result": "HTTP 200 (README: 'O token continua válido após reiniciar a aplicação'). Não é critério explícito do documento de requisitos.",
+      "requirement_reference": "README 'Sessões'; B09 (validade de 60 minutos).",
+      "automation_file": "",
+      "automatable": false,
+      "automation_limitation": "Exige reiniciar o processo da API durante o teste, operação de infraestrutura fora do contrato HTTP; não há endpoint ou mecanismo na codebase para isso sem orquestração externa."
+    }
+  ],
+  "automation_files": [
+    {
+      "path": "backend/tests/c02-authentication.api.test.ts",
+      "content": "/**\n * C02 — Autenticação (testes de API caixa-preta).\n *\n * Requer a API em execução (ex.: `docker compose up --build -d`).\n * URL base configurável por API_BASE_URL (padrão: http://localhost:3000, conforme README).\n */\nimport { describe, it, expect } from 'vitest';\nimport { randomBytes, randomUUID } from 'node:crypto';\n\nconst BASE_URL = (process.env.API_BASE_URL ?? 'http://localhost:3000').replace(/\\/$/, '');\nconst PASSWORD = 'SenhaValida123';\nconst SIXTY_MINUTES_MS = 60 * 60 * 1000;\nconst TOKEN_FORMAT = /^[A-Za-z0-9_-]{43}$/;\n\ntype ApiResponse = { status: number; body: any; headers: Headers };\n\ntype RequestOptions = { body?: unknown; token?: string; authorization?: string };\n\nasync function api(method: string, path: string, options: RequestOptions = {}): Promise<ApiResponse> {\n  const headers: Record<string, string> = {};\n  if (options.body !== undefined) headers['Content-Type'] = 'application/json';\n  if (options.authorization !== undefined) headers.Authorization = options.authorization;\n  else if (options.token !== undefined) headers.Authorization = `Bearer ${options.token}`;\n  const response = await fetch(`${BASE_URL}${path}`, {\n    method,\n    headers,\n    body: options.body === undefined ? undefined : JSON.stringify(options.body),\n  });\n  const text = await response.text();\n  let body: any = null;\n  if (text) {\n    try {\n      body = JSON.parse(text);\n    } catch {\n      body = text;\n    }\n  }\n  return { status: response.status, body, headers: response.headers };\n}\n\nfunction uniqueEmail(prefix = 'c02') {\n  return `${prefix}-${randomUUID()}@example.com`;\n}\n\nasync function registerUser(email = uniqueEmail(), password = PASSWORD) {\n  const res = await api('POST', '/users', { body: { name: 'Pessoa C02', email, password } });\n  expect(res.status).toBe(201);\n  return { id: res.body.id as string, email, password };\n}\n\nfunction login(email: string, password: string) {\n  return api('POST', '/sessions', { body: { email, password } });\n}\n\nasync function loginToken(email: string, password: string) {\n  const res = await login(email, password);\n  expect(res.status).toBe(201);\n  return res.body.token as string;\n}\n\nfunction expectNoToken(body: any) {\n  if (body && typeof body === 'object') {\n    expect(body).not.toHaveProperty('token');\n  }\n}\n\nfunction expectInvalidSession(res: ApiResponse) {\n  expect(res.status).toBe(401);\n  expect(res.body).toEqual({ code: 'INVALID_SESSION' });\n}\n\nasync function createOwnAssignedTask(token: string, userId: string, title: string) {\n  const created = await api('POST', '/tasks', { token, body: { title } });\n  expect(created.status).toBe(201);\n  const assigned = await api('PATCH', `/tasks/${created.body.id}/assignee`, { token, body: { assigneeId: userId } });\n  expect(assigned.status).toBe(200);\n  return created.body.id as string;\n}\n\nasync function findAssignedTask(token: string, taskId: string) {\n  const res = await api('GET', '/tasks/assigned', { token });\n  expect(res.status).toBe(200);\n  expect(Array.isArray(res.body)).toBe(true);\n  return (res.body as any[]).find(task => task.id === taskId);\n}\n\ndescribe('C02 — RF05 Autenticar por credenciais', () => {\n  it('C02-TC01: login com credenciais corretas emite token opaco com expiresAt = emissão + 60 min (B09)', async () => {\n    const user = await registerUser();\n    const before = Date.now();\n    const res = await login(user.email, user.password);\n    const after = Date.now();\n\n    expect(res.status).toBe(201);\n    expect(typeof res.body.token).toBe('string');\n    expect(res.body.token).toMatch(TOKEN_FORMAT);\n    expect(res.body.token).not.toContain('.');\n    expect(typeof res.body.expiresAt).toBe('string');\n\n    const expiresAt = new Date(res.body.expiresAt).getTime();\n    expect(Number.isFinite(expiresAt)).toBe(true);\n    // Tolerância para diferença de relógio entre o host do teste e o da API.\n    const toleranceMs = 5000;\n    expect(expiresAt).toBeGreaterThanOrEqual(before + SIXTY_MINUTES_MS - toleranceMs);\n    expect(expiresAt).toBeLessThanOrEqual(after + SIXTY_MINUTES_MS + toleranceMs);\n  });\n\n  it('C02-TC06: senha não vazia incorreta retorna 401 sem token (B10)', async () => {\n    const user = await registerUser();\n    const res = await login(user.email, 'SenhaErrada999');\n    expect(res.status).toBe(401);\n    expect(res.body).toEqual({ code: 'INVALID_CREDENTIALS' });\n    expectNoToken(res.body);\n  });\n\n  it('C02-TC10: login aceita e-mail cadastrado com diferença apenas de caixa (codebase)', async () => {\n    const user = await registerUser(uniqueEmail('c02-caixa'));\n    const res = await login(user.email.toUpperCase(), user.password);\n    expect(res.status).toBe(201);\n    expect(res.body.token).toMatch(TOKEN_FORMAT);\n    expect(typeof res.body.expiresAt).toBe('string');\n  });\n\n  it('C02-TC21: cada login emite um token distinto e ambos são aceitos', async () => {\n    const user = await registerUser();\n    const tokenA = await loginToken(user.email, user.password);\n    const tokenB = await loginToken(user.email, user.password);\n    expect(tokenA).not.toBe(tokenB);\n    expect((await api('GET', '/tasks/assigned', { token: tokenA })).status).toBe(200);\n    expect((await api('GET', '/tasks/assigned', { token: tokenB })).status).toBe(200);\n  });\n});\n\ndescribe('C02 — RF06 Rejeitar credenciais inválidas', () => {\n  it('C02-TC07: e-mail válido não cadastrado com senha não vazia retorna 401 sem token (B11)', async () => {\n    const res = await login(uniqueEmail('c02-nao-cadastrado'), PASSWORD);\n    expect(res.status).toBe(401);\n    expect(res.body).toEqual({ code: 'INVALID_CREDENTIALS' });\n    expectNoToken(res.body);\n  });\n\n  it('C02-TC08: senha incorreta e e-mail inexistente produzem respostas indistinguíveis', async () => {\n    const user = await registerUser();\n    const wrongPassword = await login(user.email, 'SenhaErrada999');\n    const unknownEmail = await login(uniqueEmail('c02-desconhecido'), 'SenhaErrada999');\n    expect(wrongPassword.status).toBe(401);\n    expect(unknownEmail.status).toBe(401);\n    expect(wrongPassword.body).toEqual(unknownEmail.body);\n  });\n\n  it('C02-TC09: e-mail conhecido com senha vazia retorna 422 de validação sem token (B12)', async () => {\n    const user = await registerUser();\n    const res = await login(user.email, '');\n    expect(res.status).toBe(422);\n    expect(res.body.code).toBe('VALIDATION_ERROR');\n    expect(res.body.fields).toEqual(['password']);\n    expectNoToken(res.body);\n  });\n\n  it('C02-TC11: e-mail malformado no login retorna 422 sem token (codebase)', async () => {\n    const res = await login('email-malformado', PASSWORD);\n    expect(res.status).toBe(422);\n    expect(res.body.code).toBe('VALIDATION_ERROR');\n    expect(res.body.fields).toContain('email');\n    expectNoToken(res.body);\n  });\n});\n\ndescribe('C02 — RF07 Encerrar sessão', () => {\n  it('C02-TC12: logout retorna 204 e invalida o token imediatamente (B13)', async () => {\n    const user = await registerUser();\n    const token = await loginToken(user.email, user.password);\n    expect((await api('GET', '/tasks/assigned', { token })).status).toBe(200);\n\n    const logout = await api('DELETE', '/sessions', { token });\n    expect(logout.status).toBe(204);\n    expect(logout.body).toBeNull();\n\n    expectInvalidSession(await api('GET', '/tasks/assigned', { token }));\n  });\n\n  it('C02-TC13: token revogado não concede acesso e a mutação não é executada (B14)', async () => {\n    const user = await registerUser();\n    const tokenA = await loginToken(user.email, user.password);\n    const tokenB = await loginToken(user.email, user.password);\n    const originalTitle = 'Tarefa original C02';\n    const taskId = await createOwnAssignedTask(tokenA, user.id, originalTitle);\n\n    expect((await api('DELETE', '/sessions', { token: tokenA })).status).toBe(204);\n\n    const patch = await api('PATCH', `/tasks/${taskId}`, {\n      token: tokenA,\n      body: { title: 'Título alterado após logout' },\n    });\n    expectInvalidSession(patch);\n\n    const task = await findAssignedTask(tokenB, taskId);\n    expect(task).toBeDefined();\n    expect(task.title).toBe(originalTitle);\n  });\n\n  it('C02-TC14: logout invalida apenas a sessão do token informado', async () => {\n    const user = await registerUser();\n    const tokenA = await loginToken(user.email, user.password);\n    const tokenB = await loginToken(user.email, user.password);\n\n    expect((await api('DELETE', '/sessions', { token: tokenA })).status).toBe(204);\n\n    expect((await api('GET', '/tasks/assigned', { token: tokenB })).status).toBe(200);\n    expectInvalidSession(await api('GET', '/tasks/assigned', { token: tokenA }));\n  });\n\n  it('C02-TC15: segundo logout com o mesmo token é recusado com 401 (codebase)', async () => {\n    const user = await registerUser();\n    const token = await loginToken(user.email, user.password);\n    expect((await api('DELETE', '/sessions', { token })).status).toBe(204);\n    expectInvalidSession(await api('DELETE', '/sessions', { token }));\n  });\n\n  it('C02-TC16: logout sem token é recusado com 401 (codebase)', async () => {\n    expectInvalidSession(await api('DELETE', '/sessions'));\n  });\n});\n\ndescribe('C02 — RF08 Proteger rotas', () => {\n  it('C02-TC17: token válido concede acesso a rotas protegidas (B15)', async () => {\n    const user = await registerUser();\n    const token = await loginToken(user.email, user.password);\n\n    const assigned = await api('GET', '/tasks/assigned', { token });\n    expect(assigned.status).toBe(200);\n    expect(Array.isArray(assigned.body)).toBe(true);\n\n    const created = await api('POST', '/tasks', { token, body: { title: 'Tarefa autenticada C02' } });\n    expect(created.status).toBe(201);\n    expect(created.body.creatorId).toBe(user.id);\n    expect(created.body.status).toBe('TODO');\n  });\n\n  it('C02-TC18: requisições sem token retornam 401 e não executam a operação (B16)', async () => {\n    const user = await registerUser();\n    const token = await loginToken(user.email, user.password);\n    const originalTitle = 'Tarefa protegida C02';\n    const taskId = await createOwnAssignedTask(token, user.id, originalTitle);\n\n    expectInvalidSession(await api('GET', '/tasks/assigned'));\n    expectInvalidSession(await api('GET', '/tasks/overdue'));\n    expectInvalidSession(await api('POST', '/tasks', { body: { title: 'Criada sem token' } }));\n    expectInvalidSession(await api('PATCH', `/tasks/${taskId}`, { body: { title: 'Alterado sem token' } }));\n\n    const task = await findAssignedTask(token, taskId);\n    expect(task).toBeDefined();\n    expect(task.title).toBe(originalTitle);\n  });\n\n  it('C02-TC19: token bem formado mas nunca emitido retorna 401', async () => {\n    const forged = randomBytes(32).toString('base64url');\n    expect(forged).toMatch(TOKEN_FORMAT);\n    expectInvalidSession(await api('GET', '/tasks/assigned', { token: forged }));\n  });\n\n  it('C02-TC20: cabeçalhos Authorization malformados retornam 401', async () => {\n    const user = await registerUser();\n    const token = await loginToken(user.email, user.password);\n\n    const malformed = [\n      `Basic ${token}`,\n      `Bearer ${token.slice(0, -1)}`,\n      `Bearer ${token}A`,\n      'Bearer ',\n      token,\n    ];\n    for (const authorization of malformed) {\n      expectInvalidSession(await api('GET', '/tasks/assigned', { authorization }));\n    }\n\n    expect((await api('GET', '/tasks/assigned', { authorization: `Bearer ${token}` })).status).toBe(200);\n  });\n});\n"
+    },
+    {
+      "path": "backend/tests/c02-session-expiry.test.ts",
+      "content": "/**\n * C02 — Autenticação: validade de 60 minutos com relógio controlado.\n *\n * Instancia a aplicação real em processo via createApp(db, clock) (backend/src/app.ts),\n * que aceita a injeção do relógio. Requer PostgreSQL com migrations aplicadas,\n * DATABASE_URL configurada e Prisma Client gerado (`npm run generate`).\n */\nimport { afterAll, beforeAll, describe, expect, it } from 'vitest';\nimport { randomUUID } from 'node:crypto';\nimport type { Server } from 'node:http';\nimport type { AddressInfo } from 'node:net';\nimport { PrismaClient } from '@prisma/client';\nimport { createApp } from '../src/app';\n\nconst ISSUED_AT = new Date('2026-10-15T12:00:00.000Z');\nconst SIXTY_MINUTES_MS = 60 * 60 * 1000;\nconst PASSWORD = 'SenhaValida123';\n\nlet now = new Date(ISSUED_AT.getTime());\nconst clock = () => new Date(now.getTime());\nconst setNow = (ms: number) => {\n  now = new Date(ms);\n};\n\nconst db = new PrismaClient();\nlet server: Server;\nlet baseUrl: string;\n\ntype ApiResponse = { status: number; body: any };\n\nasync function api(method: string, path: string, options: { body?: unknown; token?: string } = {}): Promise<ApiResponse> {\n  const headers: Record<string, string> = {};\n  if (options.body !== undefined) headers['Content-Type'] = 'application/json';\n  if (options.token !== undefined) headers.Authorization = `Bearer ${options.token}`;\n  const response = await fetch(`${baseUrl}${path}`, {\n    method,\n    headers,\n    body: options.body === undefined ? undefined : JSON.stringify(options.body),\n  });\n  const text = await response.text();\n  return { status: response.status, body: text ? JSON.parse(text) : null };\n}\n\nasync function registerAndLoginAtIssuedTime() {\n  setNow(ISSUED_AT.getTime());\n  const email = `c02-expiry-${randomUUID()}@example.com`;\n  const registered = await api('POST', '/users', { body: { name: 'Pessoa C02', email, password: PASSWORD } });\n  expect(registered.status).toBe(201);\n  const session = await api('POST', '/sessions', { body: { email, password: PASSWORD } });\n  expect(session.status).toBe(201);\n  return session.body as { token: string; expiresAt: string };\n}\n\nbeforeAll(async () => {\n  await db.$connect();\n  await new Promise<void>(resolve => {\n    server = createApp(db, clock).listen(0, () => resolve());\n  });\n  const { port } = server.address() as AddressInfo;\n  baseUrl = `http://127.0.0.1:${port}`;\n});\n\nafterAll(async () => {\n  await new Promise<void>(resolve => server.close(() => resolve()));\n  await db.$disconnect();\n});\n\ndescribe('C02 — validade do token de sessão (60 minutos)', () => {\n  it('C02-TC02: expiresAt é exatamente o instante de emissão + 60 minutos (B09)', async () => {\n    const session = await registerAndLoginAtIssuedTime();\n    expect(new Date(session.expiresAt).toISOString()).toBe('2026-10-15T13:00:00.000Z');\n  });\n\n  it('C02-TC03: token é aceito no último milissegundo antes de completar 60 minutos', async () => {\n    const session = await registerAndLoginAtIssuedTime();\n    setNow(ISSUED_AT.getTime() + SIXTY_MINUTES_MS - 1);\n    const res = await api('GET', '/tasks/assigned', { token: session.token });\n    expect(res.status).toBe(200);\n    expect(Array.isArray(res.body)).toBe(true);\n  });\n\n  it('C02-TC04: token expirado (60 minutos e após) retorna 401 em rota protegida', async () => {\n    const session = await registerAndLoginAtIssuedTime();\n\n    setNow(ISSUED_AT.getTime() + SIXTY_MINUTES_MS);\n    const atExpiry = await api('GET', '/tasks/assigned', { token: session.token });\n    expect(atExpiry.status).toBe(401);\n    expect(atExpiry.body).toEqual({ code: 'INVALID_SESSION' });\n\n    setNow(ISSUED_AT.getTime() + 2 * SIXTY_MINUTES_MS);\n    const later = await api('GET', '/tasks/assigned', { token: session.token });\n    expect(later.status).toBe(401);\n    expect(later.body).toEqual({ code: 'INVALID_SESSION' });\n  });\n\n  it('C02-TC05: logout com token expirado retorna 401 (codebase)', async () => {\n    const session = await registerAndLoginAtIssuedTime();\n    setNow(ISSUED_AT.getTime() + SIXTY_MINUTES_MS);\n    const res = await api('DELETE', '/sessions', { token: session.token });\n    expect(res.status).toBe(401);\n    expect(res.body).toEqual({ code: 'INVALID_SESSION' });\n  });\n});\n"
+    }
+  ],
+  "gaps": [
+    "O documento não define o endpoint, o método, o formato do payload de login/logout nem o formato da resposta (token/expiresAt); esses contratos foram obtidos do README e da codebase (POST /sessions → 201 {token, expiresAt}; DELETE /sessions → 204; Authorization: Bearer <token>).",
+    "O documento não especifica corpo ou código de erro nas respostas 401/422 de autenticação; os códigos INVALID_CREDENTIALS, INVALID_SESSION e VALIDATION_ERROR (com 'fields') vêm da codebase (middlewares/errors.ts).",
+    "O documento diz 'validade de 60 minutos' sem definir a fronteira exata; a codebase/README define que o token vale até o instante imediatamente anterior a expiresAt (expiresAt > now). Os testes de fronteira (TC03/TC04) seguem essa decisão da codebase.",
+    "Não há endpoint para controlar o relógio da API em execução. Os testes de expiração (TC02–TC05) instanciam a aplicação em processo via createApp(db, clock), o que exige PostgreSQL acessível, DATABASE_URL, migrations aplicadas e Prisma Client gerado.",
+    "O backend não declara Vitest como dependência nem possui configuração de testes; executar os arquivos gerados exige adicionar o Vitest ao ambiente de teste (não feito, por restrição de somente leitura).",
+    "O documento não define o comportamento do logout sem token, com token já revogado ou com token expirado; os testes TC05, TC15 e TC16 refletem a codebase (401 INVALID_SESSION).",
+    "O documento não define se o login compara e-mails sem distinguir maiúsculas e minúsculas (só define isso para o cadastro em C01) nem o tratamento de e-mail malformado, campos ausentes ou campos extras no login; TC10 e TC11 se baseiam na codebase (emailSchema normaliza para minúsculas e valida o formato; strictObject rejeita campos desconhecidos).",
+    "O documento não diz se múltiplas sessões simultâneas do mesmo usuário são permitidas nem se o logout afeta só a sessão do token informado; TC14 e TC21 seguem a codebase.",
+    "A propriedade 'opaco' do token não é definida operacionalmente no documento; a verificação usa o formato da codebase (43 caracteres base64url, sem estrutura com pontos).",
+    "A API não oferece consulta direta de sessões nem um endpoint de leitura de tarefa por ID. Por isso, 'sem emitir token' (B10–B12) só é verificado pela ausência de token na resposta, e 'sem executar a operação' (B14/B16) é verificado por uma tarefa atribuída ao próprio usuário e lida via GET /tasks/assigned, o que depende de funcionalidades de C03/C04.",
+    "A persistência do token após reiniciar a aplicação (README) exige reiniciar o processo e não foi automatizada (TC22).",
+    "Na verificação de expiresAt pela API em execução (TC01), assume-se que os relógios do host de teste e da API estão próximos (tolerância de 5 s)."
+  ]
+}

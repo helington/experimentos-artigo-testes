@@ -1,0 +1,254 @@
+{
+  "scenario_id": "C05",
+  "test_cases": [
+    {
+      "test_id": "C05-T01",
+      "objective": "Aceitar e armazenar prazo posterior ao horário atual na criação da tarefa (B33).",
+      "preconditions": "Relógio da API fixado em 2026-10-15T12:00:00Z. Usuário cadastrado e autenticado com token válido.",
+      "inputs": "POST /tasks com {\"title\":\"Tarefa com prazo futuro\",\"description\":\"d\",\"dueAt\":\"2026-10-16T12:00:00Z\"}.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Fixar o relógio em 2026-10-15T12:00:00Z.",
+        "Enviar POST /tasks com o prazo futuro.",
+        "Enviar PATCH /tasks/:id apenas com title para reler a tarefa persistida."
+      ],
+      "expected_result": "HTTP 201; o corpo traz dueAt igual ao instante 2026-10-16T12:00:00Z, status TODO e overdue=false. Após a edição de outro campo, o dueAt continua igual ao enviado.",
+      "requirement_reference": "RF17 / B33; Decisões de aceite C05 (horário fixo 2026-10-15T12:00:00Z)",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T02",
+      "objective": "Aceitar e armazenar prazo exatamente igual ao horário atual da API na criação (B34).",
+      "preconditions": "Relógio fixado em 2026-10-15T12:00:00Z. Usuário autenticado.",
+      "inputs": "POST /tasks com {\"title\":\"Prazo igual ao agora\",\"dueAt\":\"2026-10-15T12:00:00Z\"}.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Fixar o relógio em 2026-10-15T12:00:00Z.",
+        "Enviar POST /tasks com dueAt igual ao horário do relógio.",
+        "Reler a tarefa com PATCH de title."
+      ],
+      "expected_result": "HTTP 201; dueAt armazenado corresponde ao instante 2026-10-15T12:00:00Z e overdue=false.",
+      "requirement_reference": "RF17 / B34; Decisões de aceite C05 ('O prazo pode ser igual ao horário atual da API')",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T03",
+      "objective": "Aceitar e armazenar novo prazo futuro na atualização feita pelo criador (B35).",
+      "preconditions": "Relógio fixado em 2026-10-15T12:00:00Z. Tarefa existente criada pelo usuário autenticado, com prazo 2026-10-16T12:00:00Z.",
+      "inputs": "PATCH /tasks/:id com {\"dueAt\":\"2026-11-01T12:00:00Z\"}.",
+      "steps": [
+        "Criar a tarefa com prazo futuro.",
+        "Enviar PATCH com o novo prazo futuro.",
+        "Reler a tarefa com PATCH de title."
+      ],
+      "expected_result": "HTTP 200; dueAt passa a ser 2026-11-01T12:00:00Z e permanece assim na releitura.",
+      "requirement_reference": "RF18 / B35",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T04",
+      "objective": "Recusar prazo anterior ao horário atual na criação e não persistir a tarefa (B36 - criação), incluindo o limite de 1 ms antes do agora.",
+      "preconditions": "Relógio fixado em 2026-10-15T12:00:00Z. Usuário autenticado sem tarefas.",
+      "inputs": "POST /tasks com title válido e dueAt em {2026-10-15T11:59:59.999Z, 2026-10-15T11:59:59Z, 2020-01-01T00:00:00Z}.",
+      "steps": [
+        "Cadastrar usuário e fazer login.",
+        "Enviar POST /tasks com o prazo passado.",
+        "Consultar GET /tasks/overdue (se a tarefa tivesse sido persistida, estaria atrasada)."
+      ],
+      "expected_result": "HTTP 422 e a tarefa não aparece na consulta de atrasadas (lista vazia).",
+      "requirement_reference": "RF18 / B36",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T05",
+      "objective": "Recusar prazo anterior ao horário atual na atualização e preservar o prazo anterior (B36 - atualização).",
+      "preconditions": "Relógio fixado em 2026-10-15T12:00:00Z. Tarefa do usuário autenticado com prazo 2026-10-16T12:00:00Z.",
+      "inputs": "PATCH /tasks/:id com {\"dueAt\":\"2026-10-15T11:59:59Z\"}.",
+      "steps": [
+        "Criar a tarefa com prazo futuro.",
+        "Enviar PATCH com prazo passado.",
+        "Reler a tarefa com PATCH de title."
+      ],
+      "expected_result": "HTTP 422 no PATCH com prazo passado; a releitura mostra o dueAt original 2026-10-16T12:00:00Z.",
+      "requirement_reference": "RF18 / B36",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T06",
+      "objective": "Aceitar atualização de prazo exatamente igual ao horário atual (limite do prazo na edição).",
+      "preconditions": "Relógio fixado em 2026-10-15T12:00:00Z. Tarefa do usuário autenticado com prazo 2026-10-16T12:00:00Z.",
+      "inputs": "PATCH /tasks/:id com {\"dueAt\":\"2026-10-15T12:00:00Z\"}.",
+      "steps": [
+        "Criar a tarefa com prazo futuro.",
+        "Enviar PATCH com dueAt igual ao horário atual."
+      ],
+      "expected_result": "HTTP 200; dueAt passa a ser 2026-10-15T12:00:00Z e overdue=false. Observação: o documento afirma a igualdade como válida nas decisões de aceite, mas os critérios B34/B35 a cobrem explicitamente só na criação.",
+      "requirement_reference": "Decisões de aceite C05; RF18 / B35, B36",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T07",
+      "objective": "Alterar o status de TODO para IN_PROGRESS pelo criador e persistir (B37).",
+      "preconditions": "Tarefa em TODO criada pelo usuário autenticado.",
+      "inputs": "PATCH /tasks/:id com {\"status\":\"IN_PROGRESS\"}.",
+      "steps": [
+        "Criar a tarefa (status inicial TODO).",
+        "Enviar PATCH com status IN_PROGRESS.",
+        "Reler a tarefa com PATCH de title."
+      ],
+      "expected_result": "HTTP 200 com status IN_PROGRESS; a releitura continua com IN_PROGRESS.",
+      "requirement_reference": "RF19 / B37",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T08",
+      "objective": "Aceitar os três estados reconhecidos (TODO, IN_PROGRESS, DONE) em sequência.",
+      "preconditions": "Tarefa em TODO criada pelo usuário autenticado.",
+      "inputs": "PATCH /tasks/:id com status DONE e depois TODO.",
+      "steps": [
+        "Criar a tarefa.",
+        "Enviar PATCH status=DONE.",
+        "Enviar PATCH status=TODO."
+      ],
+      "expected_result": "Ambos retornam HTTP 200 com o status enviado. A liberdade de transição não é afirmada no documento de requisitos; só a aceitação dos três estados.",
+      "requirement_reference": "RF19; Decisões de aceite C05 ('Os estados permitidos são TODO, IN_PROGRESS e DONE')",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T09",
+      "objective": "Recusar status fora de TODO, IN_PROGRESS e DONE e preservar o status anterior (B38).",
+      "preconditions": "Tarefa existente do usuário autenticado, movida para IN_PROGRESS.",
+      "inputs": "PATCH /tasks/:id com status em {\"BLOCKED\",\"done\",\"CANCELLED\"}.",
+      "steps": [
+        "Criar a tarefa e alterar para IN_PROGRESS.",
+        "Enviar PATCH com status inválido.",
+        "Reler a tarefa com PATCH de title."
+      ],
+      "expected_result": "HTTP 422; a releitura mostra status IN_PROGRESS.",
+      "requirement_reference": "RF19 / B38",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T10",
+      "objective": "Marcar overdue=true e incluir na consulta de atrasadas a tarefa vencida em TODO ou IN_PROGRESS (B39).",
+      "preconditions": "Tarefa do usuário autenticado criada com prazo igual a 2026-10-15T12:00:00Z (aceito na criação); relógio depois avançado para 2026-10-15T12:01:00Z (sessão ainda válida, pois expira 60 min após o login).",
+      "inputs": "Status TODO (padrão) e IN_PROGRESS (via PATCH antes do avanço do relógio). Consulta GET /tasks/overdue.",
+      "steps": [
+        "Criar a tarefa com prazo igual ao agora.",
+        "Para IN_PROGRESS, alterar o status.",
+        "Avançar o relógio em 1 minuto.",
+        "Chamar GET /tasks/overdue."
+      ],
+      "expected_result": "A lista contém a tarefa com overdue=true.",
+      "requirement_reference": "RF20 / B39; Decisões de aceite C05",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T11",
+      "objective": "Marcar overdue=false e excluir da consulta de atrasadas a tarefa vencida em DONE (B40).",
+      "preconditions": "Tarefa com prazo 2026-10-15T12:00:00Z e status DONE; relógio avançado para 2026-10-15T12:01:00Z.",
+      "inputs": "PATCH status=DONE antes do vencimento e consulta GET /tasks/overdue depois.",
+      "steps": [
+        "Criar a tarefa com prazo igual ao agora.",
+        "Alterar o status para DONE.",
+        "Avançar o relógio em 1 minuto.",
+        "Reler a tarefa com PATCH de title (sem enviar dueAt).",
+        "Chamar GET /tasks/overdue."
+      ],
+      "expected_result": "A releitura traz overdue=false e a tarefa não aparece em GET /tasks/overdue.",
+      "requirement_reference": "RF20 / B40",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T12",
+      "objective": "Concluir uma tarefa já atrasada e verificar que deixa de ser atrasada (decisão: atrasada só se status difere de DONE).",
+      "preconditions": "Tarefa em TODO com prazo 2026-10-15T12:00:00Z; relógio em 2026-10-15T12:01:00Z; a tarefa está na consulta de atrasadas.",
+      "inputs": "PATCH /tasks/:id com {\"status\":\"DONE\"}.",
+      "steps": [
+        "Criar a tarefa com prazo igual ao agora.",
+        "Avançar o relógio em 1 minuto.",
+        "Confirmar presença em GET /tasks/overdue com overdue=true.",
+        "Enviar PATCH status=DONE.",
+        "Chamar GET /tasks/overdue."
+      ],
+      "expected_result": "O PATCH retorna HTTP 200 com status DONE e overdue=false; a tarefa sai da consulta de atrasadas. O documento não diz explicitamente que editar status com prazo já vencido é permitido; o README afirma que prazo vencido pode ser mantido ao editar outros campos.",
+      "requirement_reference": "Decisões de aceite C05 ('Uma tarefa só é atrasada quando o prazo é anterior ao horário atual e seu status difere de DONE'); RF20",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T13",
+      "objective": "Verificar o limite do atraso: prazo igual ao agora não é atrasado; 1 ms depois passa a ser.",
+      "preconditions": "Tarefa em TODO com prazo 2026-10-15T12:00:00.000Z.",
+      "inputs": "Relógio em 12:00:00.000Z e depois 12:00:00.001Z; GET /tasks/overdue.",
+      "steps": [
+        "Criar a tarefa com prazo igual ao agora.",
+        "Consultar GET /tasks/overdue com o relógio no mesmo instante.",
+        "Avançar o relógio em 1 ms.",
+        "Consultar novamente."
+      ],
+      "expected_result": "No mesmo instante a tarefa não está na lista; após 1 ms ela aparece com overdue=true.",
+      "requirement_reference": "Decisões de aceite C05 ('prazo é anterior ao horário atual'); RF20",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    },
+    {
+      "test_id": "C05-T14",
+      "objective": "Tarefa sem prazo não é atrasada nem consta na consulta de atrasadas.",
+      "preconditions": "Tarefa em TODO sem dueAt; relógio avançado para 2026-10-15T12:01:00Z.",
+      "inputs": "POST /tasks sem dueAt; GET /tasks/overdue.",
+      "steps": [
+        "Criar a tarefa sem prazo.",
+        "Avançar o relógio.",
+        "Reler a tarefa com PATCH de title.",
+        "Chamar GET /tasks/overdue."
+      ],
+      "expected_result": "overdue=false e a tarefa não aparece na consulta. O documento não trata explicitamente a ausência de prazo; a expectativa deriva de 'só é atrasada quando o prazo é anterior ao horário atual'.",
+      "requirement_reference": "Decisões de aceite C05; RF20",
+      "automation_file": "backend/tests/c05-prazos-status.test.ts",
+      "automatable": true,
+      "automation_limitation": ""
+    }
+  ],
+  "automation_files": [
+    {
+      "path": "backend/tests/c05-prazos-status.test.ts",
+      "content": "import { randomUUID } from 'node:crypto';\nimport type { AddressInfo } from 'node:net';\nimport type { Server } from 'node:http';\nimport { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';\nimport { PrismaClient } from '@prisma/client';\nimport { createApp } from '../src/app';\n\n// Requer DATABASE_URL apontando para um PostgreSQL com as migrations aplicadas e `prisma generate` executado.\n// A aplicação real é montada com createApp(db, clock); apenas o relógio é injetado (contrato de src/app.ts).\n\nconst FIXED_NOW = Date.parse('2026-10-15T12:00:00Z');\nlet currentTime = FIXED_NOW;\nconst clock = () => new Date(currentTime);\nconst setNow = (ms: number) => { currentTime = ms; };\n\nconst PASSWORD = 'senha-segura-123';\n\nconst db = new PrismaClient();\nlet server: Server;\nlet baseUrl = '';\nconst createdUserIds: string[] = [];\n\ntype Res = { status: number; body: any };\n\nasync function call(method: string, path: string, token?: string, body?: unknown): Promise<Res> {\n  const headers: Record<string, string> = {};\n  if (token) headers.Authorization = `Bearer ${token}`;\n  if (body !== undefined) headers['Content-Type'] = 'application/json';\n  const res = await fetch(baseUrl + path, {\n    method,\n    headers,\n    body: body === undefined ? undefined : JSON.stringify(body),\n  });\n  const text = await res.text();\n  return { status: res.status, body: text ? JSON.parse(text) : undefined };\n}\n\nasync function newAuthenticatedUser(): Promise<string> {\n  const email = `c05-${randomUUID()}@example.com`;\n  const reg = await call('POST', '/users', undefined, { name: 'Usuario C05', email, password: PASSWORD });\n  expect(reg.status).toBe(201);\n  createdUserIds.push(reg.body.id);\n  const login = await call('POST', '/sessions', undefined, { email, password: PASSWORD });\n  expect(login.status).toBe(201);\n  return login.body.token as string;\n}\n\nconst createTask = (token: string, body: Record<string, unknown>) => call('POST', '/tasks', token, body);\nconst editTask = (token: string, id: string, body: Record<string, unknown>) => call('PATCH', `/tasks/${id}`, token, body);\nconst overdueList = (token: string) => call('GET', '/tasks/overdue', token);\n\nconst ms = (iso: string) => Date.parse(iso);\n\nbeforeAll(async () => {\n  await db.$connect();\n  server = createApp(db, clock).listen(0);\n  await new Promise<void>(resolve => server.once('listening', () => resolve()));\n  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;\n});\n\nafterAll(async () => {\n  await new Promise<void>(resolve => server.close(() => resolve()));\n  if (createdUserIds.length > 0) {\n    await db.task.deleteMany({ where: { creatorId: { in: createdUserIds } } });\n    await db.user.deleteMany({ where: { id: { in: createdUserIds } } });\n  }\n  await db.$disconnect();\n});\n\nlet token: string;\n\nbeforeEach(async () => {\n  setNow(FIXED_NOW);\n  token = await newAuthenticatedUser();\n});\n\ndescribe('C05 - Prazos e status', () => {\n  describe('RF17 - Definir vencimento', () => {\n    it('C05-T01 (B33) aceita e armazena prazo posterior ao horário atual na criação', async () => {\n      const created = await createTask(token, {\n        title: 'Tarefa com prazo futuro',\n        description: 'd',\n        dueAt: '2026-10-16T12:00:00Z',\n      });\n      expect(created.status).toBe(201);\n      expect(created.body.status).toBe('TODO');\n      expect(created.body.overdue).toBe(false);\n      expect(ms(created.body.dueAt)).toBe(ms('2026-10-16T12:00:00Z'));\n\n      const reread = await editTask(token, created.body.id, { title: 'Tarefa com prazo futuro (relida)' });\n      expect(reread.status).toBe(200);\n      expect(ms(reread.body.dueAt)).toBe(ms('2026-10-16T12:00:00Z'));\n    });\n\n    it('C05-T02 (B34) aceita e armazena prazo exatamente igual ao horário atual na criação', async () => {\n      const created = await createTask(token, { title: 'Prazo igual ao agora', dueAt: '2026-10-15T12:00:00Z' });\n      expect(created.status).toBe(201);\n      expect(ms(created.body.dueAt)).toBe(FIXED_NOW);\n      expect(created.body.overdue).toBe(false);\n\n      const reread = await editTask(token, created.body.id, { title: 'Prazo igual ao agora (relida)' });\n      expect(reread.status).toBe(200);\n      expect(ms(reread.body.dueAt)).toBe(FIXED_NOW);\n    });\n  });\n\n  describe('RF18 - Validar vencimento', () => {\n    it('C05-T03 (B35) aceita e armazena novo prazo futuro na atualização pelo criador', async () => {\n      const created = await createTask(token, { title: 'Atualizar prazo', dueAt: '2026-10-16T12:00:00Z' });\n      expect(created.status).toBe(201);\n\n      const updated = await editTask(token, created.body.id, { dueAt: '2026-11-01T12:00:00Z' });\n      expect(updated.status).toBe(200);\n      expect(ms(updated.body.dueAt)).toBe(ms('2026-11-01T12:00:00Z'));\n\n      const reread = await editTask(token, created.body.id, { title: 'Atualizar prazo (relida)' });\n      expect(ms(reread.body.dueAt)).toBe(ms('2026-11-01T12:00:00Z'));\n    });\n\n    it.each(['2026-10-15T11:59:59.999Z', '2026-10-15T11:59:59Z', '2020-01-01T00:00:00Z'])(\n      'C05-T04 (B36) recusa na criação o prazo anterior ao horário atual (%s) e não persiste a tarefa',\n      async dueAt => {\n        const res = await createTask(token, { title: 'Prazo passado', dueAt });\n        expect(res.status).toBe(422);\n\n        const overdue = await overdueList(token);\n        expect(overdue.status).toBe(200);\n        expect(overdue.body).toEqual([]);\n      },\n    );\n\n    it('C05-T05 (B36) recusa na atualização o prazo anterior ao horário atual e preserva o prazo anterior', async () => {\n      const created = await createTask(token, { title: 'Prazo a preservar', dueAt: '2026-10-16T12:00:00Z' });\n      expect(created.status).toBe(201);\n\n      const rejected = await editTask(token, created.body.id, { dueAt: '2026-10-15T11:59:59Z' });\n      expect(rejected.status).toBe(422);\n\n      const reread = await editTask(token, created.body.id, { title: 'Prazo a preservar (relida)' });\n      expect(reread.status).toBe(200);\n      expect(ms(reread.body.dueAt)).toBe(ms('2026-10-16T12:00:00Z'));\n    });\n\n    it('C05-T06 aceita na atualização o prazo exatamente igual ao horário atual', async () => {\n      const created = await createTask(token, { title: 'Prazo igual ao agora (edição)', dueAt: '2026-10-16T12:00:00Z' });\n      expect(created.status).toBe(201);\n\n      const updated = await editTask(token, created.body.id, { dueAt: '2026-10-15T12:00:00Z' });\n      expect(updated.status).toBe(200);\n      expect(ms(updated.body.dueAt)).toBe(FIXED_NOW);\n      expect(updated.body.overdue).toBe(false);\n    });\n  });\n\n  describe('RF19 - Alterar status', () => {\n    it('C05-T07 (B37) altera TODO para IN_PROGRESS e persiste', async () => {\n      const created = await createTask(token, { title: 'Mudar status' });\n      expect(created.status).toBe(201);\n      expect(created.body.status).toBe('TODO');\n\n      const updated = await editTask(token, created.body.id, { status: 'IN_PROGRESS' });\n      expect(updated.status).toBe(200);\n      expect(updated.body.status).toBe('IN_PROGRESS');\n\n      const reread = await editTask(token, created.body.id, { title: 'Mudar status (relida)' });\n      expect(reread.body.status).toBe('IN_PROGRESS');\n    });\n\n    it('C05-T08 aceita os estados DONE e TODO em sequência', async () => {\n      const created = await createTask(token, { title: 'Percorrer estados' });\n      expect(created.status).toBe(201);\n\n      const done = await editTask(token, created.body.id, { status: 'DONE' });\n      expect(done.status).toBe(200);\n      expect(done.body.status).toBe('DONE');\n\n      const todo = await editTask(token, created.body.id, { status: 'TODO' });\n      expect(todo.status).toBe(200);\n      expect(todo.body.status).toBe('TODO');\n    });\n\n    it.each(['BLOCKED', 'done', 'CANCELLED'])(\n      'C05-T09 (B38) recusa o status \"%s\" e preserva o status anterior',\n      async invalidStatus => {\n        const created = await createTask(token, { title: 'Status inválido' });\n        expect(created.status).toBe(201);\n        const moved = await editTask(token, created.body.id, { status: 'IN_PROGRESS' });\n        expect(moved.status).toBe(200);\n\n        const rejected = await editTask(token, created.body.id, { status: invalidStatus });\n        expect(rejected.status).toBe(422);\n\n        const reread = await editTask(token, created.body.id, { title: 'Status inválido (relida)' });\n        expect(reread.status).toBe(200);\n        expect(reread.body.status).toBe('IN_PROGRESS');\n      },\n    );\n  });\n\n  describe('RF20 - Identificar atraso', () => {\n    it.each(['TODO', 'IN_PROGRESS'] as const)(\n      'C05-T10 (B39) tarefa vencida em %s tem overdue=true e consta na consulta de atrasadas',\n      async status => {\n        const created = await createTask(token, { title: `Vencida em ${status}`, dueAt: '2026-10-15T12:00:00Z' });\n        expect(created.status).toBe(201);\n        if (status !== 'TODO') {\n          const moved = await editTask(token, created.body.id, { status });\n          expect(moved.status).toBe(200);\n        }\n\n        setNow(FIXED_NOW + 60_000);\n\n        const overdue = await overdueList(token);\n        expect(overdue.status).toBe(200);\n        const found = (overdue.body as any[]).find(t => t.id === created.body.id);\n        expect(found).toBeDefined();\n        expect(found.overdue).toBe(true);\n        expect(found.status).toBe(status);\n      },\n    );\n\n    it('C05-T11 (B40) tarefa vencida em DONE tem overdue=false e fica fora da consulta de atrasadas', async () => {\n      const created = await createTask(token, { title: 'Vencida e concluída', dueAt: '2026-10-15T12:00:00Z' });\n      expect(created.status).toBe(201);\n      const done = await editTask(token, created.body.id, { status: 'DONE' });\n      expect(done.status).toBe(200);\n\n      setNow(FIXED_NOW + 60_000);\n\n      const reread = await editTask(token, created.body.id, { title: 'Vencida e concluída (relida)' });\n      expect(reread.status).toBe(200);\n      expect(reread.body.status).toBe('DONE');\n      expect(reread.body.overdue).toBe(false);\n\n      const overdue = await overdueList(token);\n      expect(overdue.status).toBe(200);\n      expect((overdue.body as any[]).some(t => t.id === created.body.id)).toBe(false);\n    });\n\n    it('C05-T12 concluir uma tarefa já atrasada remove o atraso e a retira da consulta', async () => {\n      const created = await createTask(token, { title: 'Atrasada que será concluída', dueAt: '2026-10-15T12:00:00Z' });\n      expect(created.status).toBe(201);\n\n      setNow(FIXED_NOW + 60_000);\n\n      const before = await overdueList(token);\n      const found = (before.body as any[]).find(t => t.id === created.body.id);\n      expect(found).toBeDefined();\n      expect(found.overdue).toBe(true);\n\n      const done = await editTask(token, created.body.id, { status: 'DONE' });\n      expect(done.status).toBe(200);\n      expect(done.body.status).toBe('DONE');\n      expect(done.body.overdue).toBe(false);\n\n      const after = await overdueList(token);\n      expect((after.body as any[]).some(t => t.id === created.body.id)).toBe(false);\n    });\n\n    it('C05-T13 prazo igual ao agora não é atrasado; 1 ms depois passa a ser', async () => {\n      const created = await createTask(token, { title: 'Limite do atraso', dueAt: '2026-10-15T12:00:00.000Z' });\n      expect(created.status).toBe(201);\n\n      const atBoundary = await overdueList(token);\n      expect(atBoundary.status).toBe(200);\n      expect((atBoundary.body as any[]).some(t => t.id === created.body.id)).toBe(false);\n\n      setNow(FIXED_NOW + 1);\n\n      const afterBoundary = await overdueList(token);\n      expect(afterBoundary.status).toBe(200);\n      const found = (afterBoundary.body as any[]).find(t => t.id === created.body.id);\n      expect(found).toBeDefined();\n      expect(found.overdue).toBe(true);\n    });\n\n    it('C05-T14 tarefa sem prazo não é atrasada e não consta na consulta de atrasadas', async () => {\n      const created = await createTask(token, { title: 'Sem prazo' });\n      expect(created.status).toBe(201);\n\n      setNow(FIXED_NOW + 60_000);\n\n      const reread = await editTask(token, created.body.id, { title: 'Sem prazo (relida)' });\n      expect(reread.status).toBe(200);\n      expect(reread.body.overdue).toBe(false);\n\n      const overdue = await overdueList(token);\n      expect(overdue.status).toBe(200);\n      expect((overdue.body as any[]).some(t => t.id === created.body.id)).toBe(false);\n    });\n  });\n});\n"
+    }
+  ],
+  "gaps": [
+    "O documento não define endpoints, nomes de campos (dueAt, status, overdue), formato de datas, rota da 'consulta de atrasadas' nem formato de payload. Esses contratos vêm apenas da codebase e do README (POST /tasks, PATCH /tasks/:id, GET /tasks/overdue, campos dueAt/status/overdue).",
+    "O documento não define o código de erro de B36 e B38, só HTTP 422. Os testes verificam apenas o status 422, sem assertar o código PAST_DUE_DATE ou VALIDATION_ERROR vindos da codebase.",
+    "O horário fixo 2026-10-15T12:00:00Z não pode ser imposto via HTTP puro em uma API implantada com relógio de sistema. A suíte depende da injeção de relógio de createApp(db, clock) em backend/src/app.ts e de um PostgreSQL acessível via DATABASE_URL, e não é executável em modo caixa-preta contra uma instância implantada. Não há script de teste, nem Vitest, no package.json do backend; é preciso instalar o Vitest e configurá-lo, o que a suíte não faz.",
+    "O termo 'consultável' em B39/B40 não é definido no documento. O README o define como tarefas ativas criadas pelo usuário ou atribuídas a ele. Os testes usam apenas tarefas criadas pelo próprio usuário. Não há teste do cenário de responsável que consulta atrasadas, por falta de especificação no documento.",
+    "O documento não especifica o comportamento da consulta de atrasadas para tarefas excluídas logicamente, a ordenação nem o formato de resposta (lista JSON). Estes pontos ficaram sem teste.",
+    "O documento não diz se é permitido manter um prazo já vencido ao editar outros campos, nem se tarefas vencidas podem mudar de status. O README afirma que sim, e os testes C05-T11, C05-T12 e C05-T14 dependem disso para reler a tarefa.",
+    "O documento não especifica tarefa sem prazo quanto a atraso, formatos aceitos de dueAt (fuso, precisão, valores nulos), remoção de um prazo já definido, nem transições de status restritas. O README define a precisão em até milissegundos, rejeita null (422) e diz que a transição é livre. Isso não foi testado como regra do documento.",
+    "Os critérios B36 e B38 não especificam o comportamento para quem não é o criador (cobertura de C04) nem a precedência entre erros de validação (422), permissão (403) e inexistência (404) em requisições com mais de um problema. Não foram gerados testes para esses casos.",
+    "A igualdade de prazo ao horário atual na atualização (C05-T06) só é explícita nas decisões de aceite de forma geral. B34 a cobre apenas na criação."
+  ]
+}
