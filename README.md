@@ -9,7 +9,8 @@ Neste repositório ficam os scripts que rodam a coleta com dois modelos do Claud
 fichas para avaliação. A coleta reúne 150 rodadas: cinco cenários × três
 tratamentos × dois modelos × cinco repetições. Em cada rodada, o modelo recebe
 uma das três versões dos requisitos e trabalha a partir de um repositório Git
-vazio, chamado C1.
+vazio, chamado C1. A condição C2 repete o mesmo desenho com uma codebase pronta,
+que o modelo pode ler (veja [Condição C2](#condição-c2-codebase-pronta)).
 
 > A primeira versão da pipeline usava o Codex CLI com `gpt-6.1-sol` e
 > `gpt-6.1-terra`. A coleta foi reiniciada com os modelos do Claude. As rodadas
@@ -86,6 +87,79 @@ Cada geração fica em `outputs/main/runs/<run_id>/`, com prompt, tratamento,
 comando, eventos, resposta (`final.json`) e metadados (tokens, custo estimado,
 versão do CLI e modelo efetivo). `python3 scripts/experiment.py export --phase main`
 regenera `outputs/main/geracoes.csv`.
+
+## Condição C2: codebase pronta
+
+Na C2, o modelo recebe a implementação completa do sistema, congelada num
+commit, e pode lê-la. O desenho é o mesmo da C1: 150 rodadas, com cinco
+cenários × três tratamentos × dois modelos × cinco repetições.
+
+- **Codebase:** [task-schedule-MONO](https://github.com/LucasFernandesCS/task-schedule-MONO),
+  no commit `aa7753da406eae12b125fa10e807b615d89e19cf`. É uma API em Node.js,
+  Express, Prisma e PostgreSQL, com frontend em React. A codebase não é
+  versionada aqui: `workspaces/` é ignorada pelo Git, e a configuração registra a
+  URL e o commit em `codebase_sources` e `codebase_commits`.
+- **Acesso do modelo:** só leitura, com `--tools "Read,Glob,Grep"`. Não há
+  shell, edição nem rede. No modo `-p`, o CLI só permite ler o diretório de
+  trabalho. Num teste de isolamento, as tentativas de ler o catálogo, os
+  arquivos T e a raiz do repositório foram negadas.
+- **Prompt:** `prompts/base_v1.2.0-c2.txt`. É o `base_v1.2.0.txt` com cinco
+  trechos alterados: o objetivo, o bloco "SEM CODEBASE" (agora "COM CODEBASE") e
+  as regras 1, 5 e 8, que passam a aceitar a codebase como fonte de regras e de
+  contratos técnicos, somente para leitura. O resto é idêntico ao da C1.
+- **Verificação antes de cada rodada:** o preflight exige que `workspaces/C2`
+  esteja no commit congelado e sem nenhum arquivo alterado, novo ou ignorado.
+- **Novos campos nos metadados:** `tool_calls` (ferramentas usadas, sem contar
+  `StructuredOutput`) e `permission_denials` (acessos negados).
+- **Configuração:** as diferenças da C2 ficam em `condition_overrides.C2`. A C2
+  tem a própria aprovação (`preflight_approved`), registrada como `true` em
+  28/11/2026, depois do piloto.
+
+```bash
+git clone https://github.com/LucasFernandesCS/task-schedule-MONO.git workspaces/C2
+git -C workspaces/C2 checkout --quiet aa7753da406eae12b125fa10e807b615d89e19cf
+python3 scripts/experiment.py run --phase pilot --condition C2
+python3 scripts/experiment.py run --phase main --condition C2
+```
+
+Sem `--condition`, a pipeline roda a C1 exatamente como antes, com as mesmas
+pastas e o mesmo plano. As saídas da C2 ficam em
+`outputs/pilot-v1.2.0-c2-C2/` e `outputs/main-C2/`.
+
+**Piloto da C2** (C01 × 3 tratamentos × 2 modelos, com 6 de 6 rodadas válidas):
+
+- **Leitura:** todas as rodadas leram a codebase, com 14 a 19 chamadas de
+  ferramenta, e nenhum acesso foi negado. Depois das rodadas, `workspaces/C2`
+  continuava limpa.
+- **Casos:** o Opus gerou 18 a 19 casos por rodada, e o Sonnet, 11 a 17. Entre
+  91% e 95% dos casos saíram automatizáveis, e cada rodada gerou um arquivo
+  Vitest que chama a API em `http://localhost:3000`. Na C1, nenhum caso saiu
+  automatizável.
+- **Tempo e custo:** o Opus levou 125 a 153 s e US$ 0,47 a 0,54 por rodada; o
+  Sonnet, 64 a 89 s e US$ 0,18 a 0,21. Para as 150 rodadas, a estimativa é de
+  4 a 5 horas e cerca de US$ 50 a 60 equivalentes em API.
+
+**Coleta principal da C2** (28 e 29/11/2026): 150 de 150 rodadas `COMPLETE`,
+com JSON válido e o modelo efetivo igual ao planejado. Nenhum acesso foi
+negado, e `workspaces/C2` continuou limpa. Duas tentativas falharam e foram
+refeitas com `--retry-failed`: uma com o Mac sem rede e outra no limite de uso
+da assinatura. As duas ficam em `outputs/main-C2/failed_attempts/`.
+
+| Modelo | Tratamento | Casos (mediana) | Automatizáveis | Arquivos Vitest | Leituras (mediana) |
+|---|---|---|---|---|---|
+| Opus | T1 | 20 | 92% | 28 | 20 |
+| Opus | T2 | 20 | 93% | 27 | 19 |
+| Opus | T3 | 18 | 95% | 29 | 18 |
+| Sonnet | T1 | 16 | 89% | 26 | 18 |
+| Sonnet | T2 | 17 | 91% | 25 | 18 |
+| Sonnet | T3 | 14 | 94% | 26 | 20 |
+
+A coleta somou cerca de 5,2 horas de execução e US$ 58 equivalentes em API.
+
+**Pendente:**
+- adaptar `scripts/evaluation.py`, que hoje lê só `outputs/main`, para incluir
+  `outputs/main-C2`;
+- montar o ambiente que executa as suítes contra a implementação de referência.
 
 ## Avaliação cega e apuração
 
